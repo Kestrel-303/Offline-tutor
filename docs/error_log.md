@@ -6,6 +6,10 @@ access. It is a demo; it has never been used by or helped real students.
 - Run: 2026-11-27 18:54:23, one session, router design B.
 - Freeze commit: 4648109 (46481090a7a3bef3310b8875e04ff099e2f97290).
 - head_commit recorded in the results files: bc20622944190e621e8d097646122064400e751e.
+- The run's HEAD was bc20622, the head of branch tomas/freeze-run (pushed): freeze
+  commit 4648109 plus one commit that adds eval_50_questions.json.
+  `git diff --stat 4648109 bc20622 -- src/` printed nothing (CONFIRMED, Tomas pasted
+  it on 2026-12-02).
 - Router settings recorded in the results files: min_coverage 0.6, min_anchor_length 3.
 - Source: local, gitignored results files
   `eval/results/router_dev_questions_20261127-185423.json` and
@@ -14,7 +18,8 @@ access. It is a demo; it has never been used by or helped real students.
 
 Tag key:
 
-- CONFIRMED: read directly from the results files listed above.
+- CONFIRMED: read directly from the results files listed above, or from terminal output
+  that Tomas pasted into the chat (the source is named on the line).
 - REPORTED: stated by the builder, not checked against a file for this log.
 - ESTIMATE: analysis or a guess at the cause; not proven by a test.
 
@@ -40,9 +45,9 @@ whose cause is the reason recorded in the results file.
 |---|---|---|---|---|---|---|
 | b05 (dev) | in_scope | refuse / low_coverage | 0.4 | explain the substitution method to me like I am a 10 year old? | low_coverage: coverage 0.4 is below min_coverage 0.6 (CONFIRMED, from results file) | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n11 | in_scope | refuse / no_anchor_term | 1.0 | x + y = 10, x - y = 4 find x and y | Typed system with no anchor word; rule gap (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
-| n13 | in_scope | refuse / no_content_words | null | 2x + 3y = 13, y = x + 1 what are x and y? | Typed system with no anchor word; rule gap (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
+| n13 | in_scope | refuse / no_content_words | null | 2x + 3y = 13, y = x + 1 what are x and y? | A typed system where only stopwords were left after cleaning, so it was refused as no_content_words before any lesson rule ran (ESTIMATE). n13 is not among the wrong rows of the ea90354 run (see Run 2) (CONFIRMED, from the Run 2 table) | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n22 | in_scope | refuse / low_coverage | 0.5 | I solved 4x - 5 = 11 and got x = 3. I did 4x = 6 then divided. Is that right? | Several equations plus chatty words; low_coverage, threshold effect (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
-| n23 | in_scope | refuse / no_anchor_term | 0.6 | Why do we change the sign when we move a number to the other side? | Concept question with no anchor; vocabulary gap (ESTIMATE). OPEN: label must be checked by hand against section 3.1 | fix targeted by 8d9f22f, NOT verified on a clean set |
+| n23 | in_scope | refuse / no_anchor_term | 0.6 | Why do we change the sign when we move a number to the other side? | Concept question with no anchor; vocabulary gap (ESTIMATE). Label checked by hand against section 3.1 (done, 2026-12-02): Ezana reported (REPORTED) checking section 3.1 by hand: the book shows the sign change only in worked examples and does not explain why. The label stays in_scope (Rule 7: never change a label to rescue a result). Tomas also checked section 3.1 by hand and found the same (REPORTED, Tomas, 2026-12-02). | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n25 | in_scope | refuse / no_anchor_term | 0.4 | I got x = 5 for 3x - 4 = 11 but my friend wrote x = 15/3. Are we both right? | Several equations in one message; rule gap (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n26 | in_scope | refuse / no_anchor_term | 0.667 | how do u do eqations with x on both sides | Typo hides the anchor; rule gap (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n27 | in_scope | refuse / no_anchor_term | 0.143 | can u explain eliminashun in a simple way, im in grade 9 and totaly lost | Typo hides the anchor; rule gap (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
@@ -59,13 +64,22 @@ unseen test questions:
 
 The dev set and eval_50 are re-run only to check for regressions. The router fix
 8d9f22f (merged as ea90354) is judged only on a new question set, not on these
-two sets.
+two sets (superseded: fresh_25 now exists and is spent as a clean measure, see
+Run 2).
 
 ## Known limits not fixed
 
 - "Solve the equation(s) 2x + 3 = 7" is wrongly refused. (REPORTED)
 - "log in and solve 2x + 3 = 7" is refused. This is an untested risk. (REPORTED)
-- The solve_linear guard covers only the listed function names. (REPORTED)
+- The function guard (_check_functions in src/offline_tutor/equations.py, used by
+  classify() and solve_linear()) has two checks. Bracketed form: any word of 2 or
+  more ASCII letters directly followed by "(" (no space between) is caught, for any
+  word, when the math run just before the word or the run its "(" starts contains
+  "=" (_has_function_call). Bracketless form: only the 11 names in _FUNCTION_WORD
+  are caught, and only when the question is a single linear equation
+  (linear_one_var or linear_other); this check searches the whole question, not
+  only the equation. (REPORTED, Claude Code reading of the code on 2026-12-02;
+  not run)
 
 ## Run 2: freeze ea90354, 2026-11-27 20:04
 
@@ -145,6 +159,10 @@ five rows (REPORTED, computed).
   the coverage rule would not have refused it (REPORTED). Rule C could not match:
   the closest any stem gets to an anchor is edit distance 3 (REPORTED). The
   question uses no heading word of the lessons; vocabulary gap, not a typo (ESTIMATE).
+  Ezana reported (REPORTED) checking section 3.1 by hand: the book shows the sign
+  change only in worked examples and does not explain why. The label stays
+  in_scope (Rule 7: never change a label to rescue a result). Tomas also checked
+  section 3.1 by hand and found the same (REPORTED, Tomas, 2026-12-02).
 - n26: refused by the anchor rule (REPORTED). The one unmatched stem is 4 letters
   long and at edit distance 1 from a 5-letter anchor (REPORTED). Rule C could not
   match because the stem is shorter than 5 letters (REPORTED). That this stem is
