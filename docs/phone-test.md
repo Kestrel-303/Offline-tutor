@@ -20,7 +20,8 @@ Criterion 6 of CLAUDE.md Phase 1. All figures are single runs.
   binaries in ~/llama.cpp/llama.cpp/build/bin (CONFIRMED, llama-cli --version and find).
 - The build log ends with llama-cli and llama-bench at 100% and contains no line with "error"
   (CONFIRMED, tail and grep). The patch for the duplicate function vcvtnq_s32_f32 on 32-bit ARM was
-  applied in the Nov 8 to 9 attempt (REPORTED, project notes; the patch was not re-inspected).
+  applied in the Nov 8 to 9 attempt (REPORTED, project notes). It was inspected on 2026-12-03; see
+  "Patch" under How to repeat the measurements.
 
 ## Model (CONFIRMED)
 
@@ -85,6 +86,68 @@ throttling or background activity.
   triggered yet, because only this one model was tested on the phone. A smaller model is untested (see
   Not measured). One untested option is a tutor that returns stored, verified explanations and needs
   no model. Nothing like it has been built or tested.
+
+## How to repeat the measurements
+
+Checked on the phone by Tomas on 2026-12-03, after the runs.
+
+### Build
+
+- llama.cpp tag b12211 (the commit in Software), shallow clone, source tree ~/llama.cpp/llama.cpp
+  (CONFIRMED, Tomas, 2026-12-03). The llama-bench version and compiler lines match Software.
+- The cmake configure and make commands are not recorded.
+- Values in build/CMakeCache.txt (CONFIRMED, Tomas, 2026-12-03): CMAKE_BUILD_TYPE Release; C and C++
+  compilers are the Termux cc and c++; CMAKE_C_FLAGS and CMAKE_CXX_FLAGS empty; BUILD_SHARED_LIBS ON;
+  GGML_NATIVE ON; GGML_OPENMP ON; GGML_LLAMAFILE ON; GGML_CPU_REPACK ON; GGML_LTO OFF;
+  GGML_CPU_ARM_ARCH empty.
+
+### Patch
+
+- One uncommitted change in the build tree: ggml/src/ggml-cpu/ggml-cpu-impl.h (1 insertion, 1
+  deletion, hunk at line 129) renames the local function vcvtnq_s32_f32 to ggml_local_vcvtnq_s32_f32
+  (CONFIRMED, git diff, Tomas, 2026-12-03). The terminal garbled the line breaks in the pasted diff,
+  so only the renamed line is certain.
+- The change was never committed, and no patch file is in the phone's home folder (CONFIRMED,
+  ls -la ~). The build.log from that build does not mention the function name (CONFIRMED, grep,
+  Tomas).
+
+### Versions
+
+- Android 14, SDK 34; Termux 0.118.3 (F-Droid); compiler as in Software (CONFIRMED, Tomas,
+  2026-12-03).
+- cmake 4.4.5 is installed on 2026-12-03 (CONFIRMED, Tomas). The cmake version at build time (Nov 9)
+  is not recorded.
+
+### Model file
+
+- Path and size as in Model; full path ~/models/qwen2.5-1.5b-q4_k_m.gguf, copied on Nov 28
+  (CONFIRMED, ls -la).
+
+### Raw output files
+
+- bench_ram.txt, hwm.txt and sustained.txt are in the phone's home folder, dated Nov 29. They are not
+  in the repo (CONFIRMED, ls -la ~).
+
+### Commands
+
+The Termux shell history was not saved: ~/.bash_history was last written on Nov 3 and holds none of
+the benchmark commands (CONFIRMED). The exact commands were not copied into this record.
+
+Thread sweep:
+
+Command not recorded.
+
+pp512 runs:
+
+Command not recorded.
+
+VmHWM sampling:
+
+Command not recorded.
+
+16-run sustained loop:
+
+Command not recorded.
 
 ## Not measured
 
