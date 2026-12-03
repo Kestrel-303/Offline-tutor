@@ -1,7 +1,9 @@
 # Phone test: Samsung SM-M135FU (Exynos 850)
 
 Measured by hand by Tomas in Termux, 2026-11-28 23:42 to 2026-11-29 00:27 (Africa/Nairobi, UTC+03:00).
-Criterion 6 of CLAUDE.md Phase 1. All figures are single runs.
+Criterion 6 of CLAUDE.md Phase 1. Each setting was measured once. The 2.15 tokens/s sustained figure
+is the mean of 16 separate one-run measurements of 128 tokens each, not a repeated measurement of one
+setting.
 
 ## Device (CONFIRMED)
 
@@ -33,9 +35,10 @@ Criterion 6 of CLAUDE.md Phase 1. All figures are single runs.
 ## Method
 
 - Tool: llama-bench with -r 1 (one run per setting, so the "+/- 0.00" in its output carries no
-  information). Commands as run (paths shortened): -p 64 -n 16 -t 4; then -t 2,4,6,8; then -p 512 -n 0
-  -t 8; then -p 512 -n 32 -t 8 with a 2-second sampler of /proc/<pid>/status; then a loop of 16 runs of
-  -p 0 -n 128 -t 8.
+  information). Flags as reported; commands not recorded (REPORTED, Tomas, from the phone session; the
+  full commands are not recorded, see "How to repeat the measurements"): -p 64 -n 16 -t 4; then
+  -t 2,4,6,8; then -p 512 -n 0 -t 8; then -p 512 -n 32 -t 8 with a 2-second sampler of
+  /proc/<pid>/status; then a loop of 16 runs of -p 0 -n 128 -t 8.
 
 ## Results (CONFIRMED, tokens per second)
 
@@ -111,12 +114,34 @@ Checked on the phone by Tomas on 2026-12-03, after the runs.
   ls -la ~). The build.log from that build does not mention the function name (CONFIRMED, grep,
   Tomas).
 
+### Binary pin
+
+Files in ~/llama.cpp/llama.cpp/build/bin, from ls -l and sha256sum (CONFIRMED, Tomas, 2026-12-03).
+All are dated 2026-11-09 (+0300). Six .so names are symlinks to .so.0 files: ls shows the size of the
+link, not the library, so their library size is not recorded. sha256sum follows the link.
+
+| file | date (2026-11-09) | size (bytes) | sha256 |
+| --- | --- | --- | --- |
+| llama-bench | 10:41:42 | 4556 | 82416c713157593b276d21df24a30f6dca21b45dba7d09f52c6b265509ee71bd |
+| libllama-bench-impl.so | 10:41:41 | 363500 | 97d05b4db25ad2f1611da87e07486362bdd285f98ea41dc54d90c85feed51d1c |
+| libllama-cli-impl.so | 10:40:24 | 240116 | a11d0a9a9267ca8c9f451cc84a75a1531c3fd584a06c7eca8655e15aefe904c4 |
+| libllama-server-impl.so | 10:39:09 | 7993184 | 24c44a0780bfd4f65d9d3b1133fafd0b1db205c2a58e1f86d550688afddcf28f |
+| libggml-base.so -> libggml-base.so.0 | 09:57:14 (link) | not recorded | 46062efe2a3b0d41ed8fc0ce8f60d1a2d6ef05e79ae30a61989e31315631bd0a |
+| libggml-cpu.so -> libggml-cpu.so.0 | 09:59:57 (link) | not recorded | 17bbd9aaa19dcc33928b950d8d4e3609e0f43b2706455afc9d13acac31807a90 |
+| libggml.so -> libggml.so.0 | 10:00:16 (link) | not recorded | be15786d7fbd9f7f524a2e776a09248c397c490624918386ffa15a761ecd0bef |
+| libllama-common.so -> libllama-common.so.0 | 10:31:25 (link) | not recorded | e95ecf54a9b17b5f6e5bfab671a53261b5e647fc9e2c2787b505b03aa4108171 |
+| libllama.so -> libllama.so.0 | 10:11:44 (link) | not recorded | 8e89110d62fd4a6993fc7fb86c376797940e377934eb5396578013c7326b6406 |
+| libmtmd.so -> libmtmd.so.0 | 10:19:30 (link) | not recorded | 31018ac7f0f0fcd42a5dbc5451967e3367a26e171395bf48620d38823f31900a |
+
+The ls line for libllama-bench-impl.so was cut off in the paste ("libllama-bench-impl.s"); the name is
+taken from the sha256sum line.
+
 ### Versions
 
 - Android 14, SDK 34; Termux 0.118.3 (F-Droid); compiler as in Software (CONFIRMED, Tomas,
   2026-12-03).
-- cmake 4.4.5 is installed on 2026-12-03 (CONFIRMED, Tomas). The cmake version at build time (Nov 9)
-  is not recorded.
+- `cmake --version` reported 4.4.5 on 2026-12-03 (CONFIRMED, Tomas). The cmake version at build time
+  (Nov 9) is not recorded.
 
 ### Model file
 
@@ -127,6 +152,12 @@ Checked on the phone by Tomas on 2026-12-03, after the runs.
 
 - bench_ram.txt, hwm.txt and sustained.txt are in the phone's home folder, dated Nov 29. They are not
   in the repo (CONFIRMED, ls -la ~).
+
+### Backup of raw files
+
+- bench_ram.txt (522 bytes), hwm.txt (38 bytes) and sustained.txt (2160 bytes) were copied to the
+  phone's shared storage, ~/storage/shared/Download/, on 2026-12-03 at 14:00 (CONFIRMED, Tomas, cp and
+  ls -l). They are still not in the repo.
 
 ### Commands
 
