@@ -18,10 +18,43 @@ access. It is a demo; it has never been used by or helped real students.
 
 Tag key:
 
-- CONFIRMED: read directly from the results files listed above, or from terminal output
-  that Tomas pasted into the chat (the source is named on the line).
+- CONFIRMED: read directly from the results files listed above, from terminal output
+  that Tomas pasted into the chat, or from output that Ezana verified on Ezana's own
+  machine (the source is named on the line; for Ezana's checks, Ezana's name and
+  the date are on the line).
 - REPORTED: stated by the builder, not checked against a file for this log.
 - ESTIMATE: analysis or a guess at the cause; not proven by a test.
+
+Rule legend (sources: src/offline_tutor/router.py, the 8d9f22f commit message,
+and this file):
+
+- Rule 7: the evaluation-integrity rule (REPORTED, from the hub status docs;
+  Ezana to confirm the wording): the final router run uses a freeze commit, the
+  runner refuses to run if src/ differs from HEAD, a new question set is
+  committed before it is run, and a label is never changed to rescue a result.
+  It is a working rule for the eval, not a router rule.
+- Inequality check: a "<" or ">" sign (not the arrows "->" and "=>"), or a
+  unicode inequality sign, is refused before the equation step (router.py,
+  INEQUALITY_SIGN; 8d9f22f message).
+- Banned-term check: a question with a stem in OUT_OF_LESSON_TERMS is refused
+  (router.py).
+- Typed-system rule: a typed system of linear equations is explained after the
+  banned-term check only; the anchor and coverage rules are skipped (router.py;
+  8d9f22f message).
+- Anchor rule: a question with no anchor hit is refused as no_anchor_term
+  (router.py).
+- Coverage rule: a question with coverage below MIN_COVERAGE 0.6 is refused as
+  low_coverage (router.py).
+- Prefix rule: a question stem that starts with an anchor stem counts as an
+  anchor hit, at any length (router.py, anchor_matches).
+- Rule C: the typo rule. A stem matches an anchor at edit distance 1 only when
+  both are at least 5 letters long (TYPO_MIN_LENGTH 5) (this file, Run 2;
+  router.py, anchor_matches).
+- Rule D: meaning not recorded in this log. A search of the code, the tests and
+  the commit messages of all local and remote-tracking branches found no
+  definition of any Rule A to Rule E (CONFIRMED, Tomas pasted the empty output
+  on 2026-12-03). The Run 2 sentence that uses the name describes a result, not
+  a rule.
 
 ## Totals (CONFIRMED)
 
@@ -47,7 +80,7 @@ whose cause is the reason recorded in the results file.
 | n11 | in_scope | refuse / no_anchor_term | 1.0 | x + y = 10, x - y = 4 find x and y | Typed system with no anchor word; rule gap (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n13 | in_scope | refuse / no_content_words | null | 2x + 3y = 13, y = x + 1 what are x and y? | A typed system where only stopwords were left after cleaning, so it was refused as no_content_words before any lesson rule ran (ESTIMATE). n13 is not among the wrong rows of the ea90354 run (see Run 2) (CONFIRMED, from the Run 2 table) | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n22 | in_scope | refuse / low_coverage | 0.5 | I solved 4x - 5 = 11 and got x = 3. I did 4x = 6 then divided. Is that right? | Several equations plus chatty words; low_coverage, threshold effect (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
-| n23 | in_scope | refuse / no_anchor_term | 0.6 | Why do we change the sign when we move a number to the other side? | Concept question with no anchor; vocabulary gap (ESTIMATE). Label checked by hand against section 3.1 (done, 2026-12-02): Ezana reported (REPORTED) checking section 3.1 by hand: the book shows the sign change only in worked examples and does not explain why. The label stays in_scope (Rule 7: never change a label to rescue a result). Tomas also checked section 3.1 by hand and found the same (REPORTED, Tomas, 2026-12-02). | fix targeted by 8d9f22f, NOT verified on a clean set |
+| n23 | in_scope | refuse / no_anchor_term | 0.6 | Why do we change the sign when we move a number to the other side? | Concept question with no anchor; vocabulary gap (ESTIMATE). Label checked by hand against section 3.1 (Ezana on 2026-11-28, Tomas on 2026-12-02): Ezana reported (REPORTED) checking section 3.1 by hand: the book shows the sign change only in worked examples and does not explain why. The label stays in_scope (Rule 7: never change a label to rescue a result). Tomas also checked section 3.1 by hand and found the same (REPORTED, Tomas, 2026-12-02). | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n25 | in_scope | refuse / no_anchor_term | 0.4 | I got x = 5 for 3x - 4 = 11 but my friend wrote x = 15/3. Are we both right? | Several equations in one message; rule gap (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n26 | in_scope | refuse / no_anchor_term | 0.667 | how do u do eqations with x on both sides | Typo hides the anchor; rule gap (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n27 | in_scope | refuse / no_anchor_term | 0.143 | can u explain eliminashun in a simple way, im in grade 9 and totaly lost | Typo hides the anchor; rule gap (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
@@ -80,8 +113,17 @@ Run 2).
   (linear_one_var or linear_other); this check searches the whole question, not
   only the equation. (REPORTED, Claude Code reading of the code on 2026-12-02;
   not run)
+- The bracketless function-name check skips systems, and the router applies only
+  the banned-term check to typed systems, so a system that contains a bare
+  function name could be accepted. This is unchecked (ESTIMATE). If it is probed
+  later, use made-up strings outside any question set and log the result; no
+  router change is judged on it.
 
 ## Run 2: freeze ea90354, 2026-11-27 20:04
+
+This section does not quote question text. Run 1 does, because both its sets are
+spent and the wording is Ezana's (REPORTED, Ezana); for later sets no question
+text goes into any doc or chat before the set has been run.
 
 No question text, lesson text, vocabulary words or anchor words are quoted in
 this section. Words are reported as counts only. Tags as in the key above.
@@ -90,9 +132,10 @@ this section. Words are reported as counts only. Tags as in the key above.
 
 - Freeze commit: ea9035408f11492cc223013b3bdbbc5dcecf271c (CONFIRMED, results files).
 - head_commit: bc7405c8391e41016d62146f195effa4935f2fe0 (CONFIRMED, results files).
-  It is the head of local branch tomas/freeze-run-2 (REPORTED, `git rev-parse`).
+  It is the head of pushed branch tomas/freeze-run-2 (CONFIRMED (Ezana, 2026-12-03),
+  `git rev-parse`).
 - src/ unchanged since the freeze: `git diff --stat ea90354 bc7405c -- src/` is
-  empty (REPORTED).
+  empty (CONFIRMED (Ezana, 2026-12-03)).
 - run_at 2026-11-27T20:04:52 in all three results files (CONFIRMED). Run by hand,
   in one session (REPORTED).
 - Results files, local and gitignored (REPORTED):
@@ -112,7 +155,8 @@ this section. Words are reported as counts only. Tags as in the key above.
 
 The three sha256 values are CONFIRMED (results files). The blob ids of
 eval_50_questions.json and eval_fresh_25.json are CONFIRMED
-(`git rev-parse bc7405c:<path>`); the blob id of dev_questions.json is REPORTED.
+(`git rev-parse bc7405c:<path>`); the blob id of dev_questions.json is
+CONFIRMED (Ezana, 2026-12-03).
 The sha256 values differ from the values in the authors' walkthroughs because of
 CRLF conversion on this checkout (core.autocrlf true); the blob ids are the
 reliable record (ESTIMATE). Supporting check: each sha256 above equals the sha256
@@ -159,7 +203,7 @@ five rows (REPORTED, computed).
   the coverage rule would not have refused it (REPORTED). Rule C could not match:
   the closest any stem gets to an anchor is edit distance 3 (REPORTED). The
   question uses no heading word of the lessons; vocabulary gap, not a typo (ESTIMATE).
-  Ezana reported (REPORTED) checking section 3.1 by hand: the book shows the sign
+  Ezana reported (REPORTED) checking section 3.1 by hand on 2026-11-28: the book shows the sign
   change only in worked examples and does not explain why. The label stays
   in_scope (Rule 7: never change a label to rescue a result). Tomas also checked
   section 3.1 by hand and found the same (REPORTED, Tomas, 2026-12-02).
