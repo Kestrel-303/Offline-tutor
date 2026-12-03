@@ -67,11 +67,6 @@ docs/collaboration.md, eval/run_router_eval.py and this file):
 - Rule C: the typo rule. A stem matches an anchor at edit distance 1 only when
   both are at least 5 letters long (TYPO_MIN_LENGTH 5) (this file, Run 2;
   router.py, anchor_matches).
-- Rule D: meaning not recorded in this log. A search of the code, the tests and
-  the commit messages of all local and remote-tracking branches found no
-  definition of any Rule A to Rule E (CONFIRMED, Tomas pasted the empty output
-  on 2026-12-03). The name appears on one line of the known-risks list
-  (line 269) and what it refers to is not recorded.
 
 ## Totals (CONFIRMED)
 
@@ -97,7 +92,7 @@ whose cause is the reason recorded in the results file.
 | n11 | in_scope | refuse / no_anchor_term | 1.0 | x + y = 10, x - y = 4 find x and y | Typed system with no anchor word; rule gap (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n13 | in_scope | refuse / no_content_words | null | 2x + 3y = 13, y = x + 1 what are x and y? | A typed system where only stopwords were left after cleaning, so it was refused as no_content_words before any lesson rule ran (ESTIMATE). n13 is not among the wrong rows of the ea90354 run (see Run 2) (CONFIRMED, from the Run 2 table) | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n22 | in_scope | refuse / low_coverage | 0.5 | I solved 4x - 5 = 11 and got x = 3. I did 4x = 6 then divided. Is that right? | Several equations plus chatty words; low_coverage, threshold effect (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
-| n23 | in_scope | refuse / no_anchor_term | 0.6 | Why do we change the sign when we move a number to the other side? | Concept question with no anchor; vocabulary gap (ESTIMATE). Label checked by hand against section 3.1 (Ezana on 2026-11-28, Tomas on 2026-12-02): Ezana reported (REPORTED) checking section 3.1 by hand: the book shows the sign change only in worked examples and does not explain why. The label stays in_scope (Rule 7, wording per Ezana, REPORTED: labels are not changed after the first run; a doubt about a label is logged, not edited). Tomas also checked section 3.1 by hand and found the same (REPORTED, Tomas, 2026-12-02). | fix targeted by 8d9f22f, NOT verified on a clean set |
+| n23 | in_scope | refuse / no_anchor_term | 0.6 | Why do we change the sign when we move a number to the other side? | Concept question with no anchor; vocabulary gap (ESTIMATE). Label checked by hand against section 3.1 (Ezana on 2026-11-28, Tomas on 2026-12-02): Ezana reported (REPORTED) checking section 3.1 by hand: the book shows the sign change only in worked examples and does not explain why. The label stays in_scope (Rule 7, wording per Ezana, REPORTED: labels are not changed after the first run; a doubt about a label is logged, not edited). Tomas checked the book on 2026-12-02: the sign change is shown in worked examples; the explanation is implied, not stated (REPORTED, Tomas). Label stays in_scope: the tutor must answer questions on section 3.1 topics (Tomas's scope judgement, REPORTED), and the label was set before the run. Relabelling n23 would turn 47/50 into 48/50; not done, because collaboration.md says never to change a label to rescue a result. | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n25 | in_scope | refuse / no_anchor_term | 0.4 | I got x = 5 for 3x - 4 = 11 but my friend wrote x = 15/3. Are we both right? | Several equations in one message; rule gap (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n26 | in_scope | refuse / no_anchor_term | 0.667 | how do u do eqations with x on both sides | Typo hides the anchor; rule gap (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n27 | in_scope | refuse / no_anchor_term | 0.143 | can u explain eliminashun in a simple way, im in grade 9 and totaly lost | Typo hides the anchor; rule gap (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
@@ -227,8 +222,13 @@ five rows (REPORTED, computed).
   Ezana reported (REPORTED) checking section 3.1 by hand on 2026-11-28: the book shows the sign
   change only in worked examples and does not explain why. The label stays
   in_scope (Rule 7, wording per Ezana, REPORTED: labels are not changed after the
-  first run; a doubt about a label is logged, not edited). Tomas also checked
-  section 3.1 by hand and found the same (REPORTED, Tomas, 2026-12-02).
+  first run; a doubt about a label is logged, not edited). Tomas checked the
+  book on 2026-12-02: the sign change is shown in worked examples; the
+  explanation is implied, not stated (REPORTED, Tomas). Label stays in_scope:
+  the tutor must answer questions on section 3.1 topics (Tomas's scope
+  judgement, REPORTED), and the label was set before the run. Relabelling n23
+  would turn 47/50 into 48/50; not done, because collaboration.md says never to
+  change a label to rescue a result.
 - n26: refused by the anchor rule (REPORTED). The one unmatched stem is 4 letters
   long and at edit distance 1 from a 5-letter anchor (REPORTED). Rule C could not
   match because the stem is shorter than 5 letters (REPORTED). That this stem is
@@ -271,7 +271,6 @@ to be judged on.
   anchor hit. Count REPORTED (computed); effect not measured (ESTIMATE).
 - A typed system with on-topic words but no anchor is now explained; only the
   banned-term check applies to it (REPORTED from router.py; not measured).
-- Rule D found 1 word that newly matches by edit distance. (REPORTED)
 - "=>" is treated as an arrow, and "<-" is refused as an inequality sign
   (REPORTED from the INEQUALITY_SIGN pattern in router.py; not measured).
 - classify rule 2 searches the whole question, so "log in and solve ..." style
