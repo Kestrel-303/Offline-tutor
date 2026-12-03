@@ -9,7 +9,8 @@ Criterion 6 of CLAUDE.md Phase 1. All figures are single runs.
   EXYNOS850"; 8 processors.
 - ABI list armeabi-v7a,armeabi; uname -m armv8l: 32-bit Android userland.
 - RAM total 5712 MB; swap 6143 MB. Available RAM before the runs, from free -m: 2358, 1986, 2193 and
-  2269 MB (used 3.4 to 3.7 GB, so other apps or services were running; background load unknown).
+  2269 MB (used 3.4 to 3.7 GB; background load unknown). That other apps or services were running is
+  an inference from the used figure, not observed (ESTIMATE).
 - Battery percentage and temperature were not recorded. Whether the charger stayed plugged in and all
   other apps were closed was asked for but not confirmed (REPORTED).
 
@@ -59,22 +60,31 @@ start of the last run at 00:26:09 (tokens per second, in order): 2.10, 2.17, 2.3
 2.23, 2.23, 2.10, 2.15, 2.11, 2.17, 2.17, 2.12, 2.21, 1.69.
 
 Computed from these values (ESTIMATE, arithmetic only): mean of all 16 = 2.15; mean of runs 1 to 15 =
-2.18; run 16 is 1.69. No downward trend in runs 1 to 15. One low final run cannot show whether it is
+2.18; run 16 is 1.69. No clear trend in runs 1 to 15 (mean of runs 1 to 5 = 2.22, of runs 11 to
+15 = 2.16). One low final run cannot show whether it is
 throttling or background activity.
 
 ## What this means (ESTIMATE, arithmetic only)
 
-- Time before the first token for a 512-token prompt at 5.05 tokens/s: about 101 s (512 / 5.05). First
-  token was not timed directly.
-- A 100-token answer at 2.0 to 2.6 tokens/s: about 38 to 50 s after the prompt.
+- Time before the first token for a 512-token prompt at 4.81 to 5.05 tokens/s: about 100 to 106 s
+  (101 s from the 5.05 run, 512 / 5.05; 106 s from the 4.81 run, 512 / 4.81). First token was not
+  timed directly.
+- A 100-token answer at the sustained rate of 2.15 tokens/s (mean of the 16-run loop): about 47 s
+  after the prompt (100 / 2.15). Short-run values, shown separately and not used for planning: tg16
+  2.55 to 2.58 tokens/s (8 and 6 threads).
 - Targets in decisions.md (first token about 10 s, a full short answer about 15 s) are proposed, not
   confirmed. This build and model are far above them: interactive replies are not practical on this
   phone with this model.
+- The 512-token prompt in the benchmark stands in for the real tutor prompt (about 500 tokens in the
+  plan in decisions.md). The real prompt length from build_explain_prompt is not yet measured, and
+  llama-bench uses synthetic prompt tokens, not the tutor's real prompt (REPORTED, Ezana's review). A
+  64-token prompt would take about 13 s at the measured 5.04 tokens/s (ESTIMATE: 64 / 5.04).
 - For context only: the laptop run of Oct 31 gave 13.06 tokens/s with llama-cpp-python on a prompt of
   about 40 to 50 tokens, a different method (REPORTED, decisions.md). Not a like-for-like comparison.
 - The decisions.md gate says: if no model gets a usable speed, the model becomes optional. It is not
   triggered yet, because only this one model was tested on the phone. A smaller model is untested (see
-  Not measured). A tutor with stored, verified explanations works without a model.
+  Not measured). One untested option is a tutor that returns stored, verified explanations and needs
+  no model. Nothing like it has been built or tested.
 
 ## Not measured
 
