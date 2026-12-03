@@ -1,4 +1,4 @@
-# Router error log: Rule 7 freeze run, 2026-11-27 18:54
+# Router error log: Rule 7 freeze runs of 2026-11-27 (run 1 at 18:54, freeze 4648109; run 2 at 20:04, freeze ea90354)
 
 Offline linear-equations tutor, designed for Grade 9 students with low internet
 access. It is a demo; it has never been used by or helped real students.
@@ -26,13 +26,30 @@ Tag key:
 - ESTIMATE: analysis or a guess at the cause; not proven by a test.
 
 Rule legend (sources: src/offline_tutor/router.py, the 8d9f22f commit message,
-and this file):
+docs/collaboration.md, eval/run_router_eval.py and this file):
 
-- Rule 7: the evaluation-integrity rule (REPORTED, from the hub status docs;
-  Ezana to confirm the wording): the final router run uses a freeze commit, the
-  runner refuses to run if src/ differs from HEAD, a new question set is
-  committed before it is run, and a label is never changed to rescue a result.
-  It is a working rule for the eval, not a router rule.
+- Rule 7: the evaluation-integrity rule. Its wording is in docs/collaboration.md,
+  section "Evaluation integrity"; that file does not number it. The name "Rule 7"
+  is the hub's name for the evaluation-integrity rules (hub status of 2026-11-24:
+  "Rule 7 eval integrity", kept in the saved preferences and in
+  docs/collaboration.md) (REPORTED). Quoted from the file:
+  "Never change an expected label to rescue a result. Each run writes a new
+  results file under eval/results/; an old results file is never overwritten."
+  and "'Router evaluated' means any run of the router or the eval runner against
+  any question file with expected labels". The rest is paraphrased because the
+  file's list is long: eval/dev_questions.json is locked; the new question set is
+  committed before the router commit is recorded as the freeze; the sets are run
+  in the same session on the frozen commit; router changes after that run are
+  judged on new questions, not on the old sets. It is a working rule for the
+  eval, not a router rule. The wordings differ between sources: collaboration.md
+  ("never change an expected label to rescue a result"), the HANDOFF project doc
+  ("never change labels after the first eval run") (REPORTED, Tomas), and Ezana's
+  review (a doubt about a label is logged, not edited) (REPORTED); Ezana to settle
+  which is authoritative.
+- Runner check: eval/run_router_eval.py, check_git() (line 67), aborts before
+  routing if `git status --short` is not empty (lines 69-73) or if
+  `git diff --quiet <freeze> HEAD -- src/` reports a change (lines 85-87)
+  (CONFIRMED, read from the file).
 - Inequality check: a "<" or ">" sign (not the arrows "->" and "=>"), or a
   unicode inequality sign, is refused before the equation step (router.py,
   INEQUALITY_SIGN; 8d9f22f message).
@@ -53,8 +70,8 @@ and this file):
 - Rule D: meaning not recorded in this log. A search of the code, the tests and
   the commit messages of all local and remote-tracking branches found no
   definition of any Rule A to Rule E (CONFIRMED, Tomas pasted the empty output
-  on 2026-12-03). The Run 2 sentence that uses the name describes a result, not
-  a rule.
+  on 2026-12-03). The name appears on one line of the known-risks list
+  (line 269) and what it refers to is not recorded.
 
 ## Totals (CONFIRMED)
 
@@ -80,7 +97,7 @@ whose cause is the reason recorded in the results file.
 | n11 | in_scope | refuse / no_anchor_term | 1.0 | x + y = 10, x - y = 4 find x and y | Typed system with no anchor word; rule gap (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n13 | in_scope | refuse / no_content_words | null | 2x + 3y = 13, y = x + 1 what are x and y? | A typed system where only stopwords were left after cleaning, so it was refused as no_content_words before any lesson rule ran (ESTIMATE). n13 is not among the wrong rows of the ea90354 run (see Run 2) (CONFIRMED, from the Run 2 table) | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n22 | in_scope | refuse / low_coverage | 0.5 | I solved 4x - 5 = 11 and got x = 3. I did 4x = 6 then divided. Is that right? | Several equations plus chatty words; low_coverage, threshold effect (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
-| n23 | in_scope | refuse / no_anchor_term | 0.6 | Why do we change the sign when we move a number to the other side? | Concept question with no anchor; vocabulary gap (ESTIMATE). Label checked by hand against section 3.1 (Ezana on 2026-11-28, Tomas on 2026-12-02): Ezana reported (REPORTED) checking section 3.1 by hand: the book shows the sign change only in worked examples and does not explain why. The label stays in_scope (Rule 7: never change a label to rescue a result). Tomas also checked section 3.1 by hand and found the same (REPORTED, Tomas, 2026-12-02). | fix targeted by 8d9f22f, NOT verified on a clean set |
+| n23 | in_scope | refuse / no_anchor_term | 0.6 | Why do we change the sign when we move a number to the other side? | Concept question with no anchor; vocabulary gap (ESTIMATE). Label checked by hand against section 3.1 (Ezana on 2026-11-28, Tomas on 2026-12-02): Ezana reported (REPORTED) checking section 3.1 by hand: the book shows the sign change only in worked examples and does not explain why. The label stays in_scope (Rule 7, wording per Ezana, REPORTED: labels are not changed after the first run; a doubt about a label is logged, not edited). Tomas also checked section 3.1 by hand and found the same (REPORTED, Tomas, 2026-12-02). | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n25 | in_scope | refuse / no_anchor_term | 0.4 | I got x = 5 for 3x - 4 = 11 but my friend wrote x = 15/3. Are we both right? | Several equations in one message; rule gap (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n26 | in_scope | refuse / no_anchor_term | 0.667 | how do u do eqations with x on both sides | Typo hides the anchor; rule gap (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
 | n27 | in_scope | refuse / no_anchor_term | 0.143 | can u explain eliminashun in a simple way, im in grade 9 and totaly lost | Typo hides the anchor; rule gap (ESTIMATE) | fix targeted by 8d9f22f, NOT verified on a clean set |
@@ -97,8 +114,8 @@ unseen test questions:
 
 The dev set and eval_50 are re-run only to check for regressions. The router fix
 8d9f22f (merged as ea90354) is judged only on a new question set, not on these
-two sets (superseded: fresh_25 now exists and is spent as a clean measure, see
-Run 2).
+two sets (superseded: 8d9f22f was judged on fresh_25, see Run 2; fresh_25 is now
+spent).
 
 ## Known limits not fixed
 
@@ -121,12 +138,12 @@ Run 2).
 
 ## Run 2: freeze ea90354, 2026-11-27 20:04
 
-This section does not quote question text. Run 1 does, because both its sets are
-spent and the wording is Ezana's (REPORTED, Ezana); for later sets no question
-text goes into any doc or chat before the set has been run.
-
-No question text, lesson text, vocabulary words or anchor words are quoted in
-this section. Words are reported as counts only. Tags as in the key above.
+This section does not quote question text, lesson text, vocabulary words or
+anchor words; words are reported as counts only. Run 1 does quote question text,
+because both its sets are spent. The eval_50 wording is Ezana's (REPORTED, Ezana);
+the dev set was written by the builder and Claude Code (REPORTED, decisions.md:
+the builder wrote 8 of 38). For later sets, no question text goes into any doc or
+chat before the set has been run. Tags as in the key above.
 
 ### Run record
 
@@ -146,6 +163,10 @@ this section. Words are reported as counts only. Tags as in the key above.
   (CONFIRMED, results files). It equals `sha256sum data/lessons.db` on this
   machine (REPORTED).
 - Router settings: MIN_COVERAGE 0.6, MIN_ANCHOR_LENGTH 3 (CONFIRMED, results files).
+- SHA-256 of the .json results files (CONFIRMED, Tomas, 2026-12-03, Get-FileHash):
+  - `router_dev_questions_20261127-200452.json`: 66FAADF4C7A98C08EBD81F8F921BFF84D9E404FF89D15BCF4F46D6EE904E6255
+  - `router_eval_50_questions_20261127-200452.json`: 65C25CBBD9AA0EA61B684367888577746E33C15D554D01BE60D8A4902E0CF88F
+  - `router_eval_fresh_25_20261127-200452.json`: CBDE768F3907572B2B4AB25918BE022A17E0E67815546B1332CB9898809B599D
 
 | question file | sha256 in results file | git blob id at bc7405c |
 |---|---|---|
@@ -205,7 +226,8 @@ five rows (REPORTED, computed).
   question uses no heading word of the lessons; vocabulary gap, not a typo (ESTIMATE).
   Ezana reported (REPORTED) checking section 3.1 by hand on 2026-11-28: the book shows the sign
   change only in worked examples and does not explain why. The label stays
-  in_scope (Rule 7: never change a label to rescue a result). Tomas also checked
+  in_scope (Rule 7, wording per Ezana, REPORTED: labels are not changed after the
+  first run; a doubt about a label is logged, not edited). Tomas also checked
   section 3.1 by hand and found the same (REPORTED, Tomas, 2026-12-02).
 - n26: refused by the anchor rule (REPORTED). The one unmatched stem is 4 letters
   long and at edit distance 1 from a 5-letter anchor (REPORTED). Rule C could not
@@ -236,6 +258,11 @@ to be judged on.
 - The fresh_25 author had read the error log and the router code before writing it. (REPORTED)
 - eval_50 was tuned on and is not a clean measure. (REPORTED, see the run 1 "Burned for tuning" section)
 - The dev set influenced the router design. (REPORTED)
+- fresh_25 was never run on the pre-fix router, so it cannot show what the fix
+  changed. (REPORTED, hub status 2026-11-27)
+- The scores must not be quoted as a percentage. The wording for the write-up is
+  "47/50 on the tuned set, 24/25 on a fresh set written after the error log was
+  seen". (REPORTED, hub status 2026-11-27)
 
 ### Known risks not measured (from the router-fix review)
 
