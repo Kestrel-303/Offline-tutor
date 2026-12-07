@@ -91,8 +91,26 @@ def test_trim_cuts_at_last_sentence_end_past_half() -> None:
     second = " " + "b" * 200 + "."
     text = first + second + " " + "c" * 300
     trimmed = tutor._trim(text)
-    assert trimmed == first + second + ELLIPSIS
-    assert len(trimmed) - len(ELLIPSIS) <= CHUNK_CHAR_CAP
+    assert trimmed == first + second + " " + ELLIPSIS
+    assert len(trimmed) - len(" " + ELLIPSIS) <= CHUNK_CHAR_CAP
+
+
+def test_sentence_end_cut_has_space_before_ellipsis() -> None:
+    text = "Made up step one. " + "Made up step two goes on. " * 30
+    trimmed = tutor._trim(text)
+    assert trimmed.endswith("on. " + ELLIPSIS)
+    assert "...." not in trimmed
+    assert text.startswith(trimmed[: -len(" " + ELLIPSIS)])
+
+
+def test_space_cut_has_no_space_before_ellipsis() -> None:
+    text = "Made up opening. " + "made up words without a stop " * 30
+    trimmed = tutor._trim(text)
+    assert trimmed.endswith(ELLIPSIS)
+    body = trimmed[: -len(ELLIPSIS)]
+    assert not body.endswith(" ")
+    assert body.endswith(("made", "up", "words", "without", "a", "stop"))
+    assert text.startswith(body)
 
 
 def test_trim_cuts_at_space_when_sentence_end_is_early() -> None:
@@ -112,6 +130,7 @@ def test_trim_ignores_decimal_point_as_sentence_end() -> None:
     trimmed = tutor._trim(text)
     assert trimmed.endswith(ELLIPSIS)
     assert not trimmed.endswith("2." + ELLIPSIS)
+    assert not trimmed.endswith("2. " + ELLIPSIS)
     assert len(trimmed) - len(ELLIPSIS) <= CHUNK_CHAR_CAP
 
 

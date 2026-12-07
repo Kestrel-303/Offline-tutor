@@ -162,7 +162,7 @@ def test_bad_explainer_is_ignored(lexicon: Lexicon, db_path: Path, result: str) 
     assert "Answer: x = 2." in reply.text
 
 
-def test_lesson_question_returns_notes_in_id_order(
+def test_lesson_question_returns_notes_in_rank_order(
     monkeypatch: pytest.MonkeyPatch, lexicon: Lexicon, db_path: Path
 ) -> None:
     _forbid_solver(monkeypatch)

@@ -30,7 +30,7 @@ NOT_FOUND_MESSAGE = "I could not find that in the lesson."
 EXPLAINER_HEADING = "In words:"
 
 # Lesson route: show at most this many chunks, each cut to CHUNK_CHAR_CAP
-# characters (before the ELLIPSIS is added).
+# characters (before the ELLIPSIS, and the space before it, are added).
 MAX_LESSON_CHUNKS = 2
 CHUNK_CHAR_CAP = 600
 ELLIPSIS = "..."
@@ -134,7 +134,11 @@ def _select_chunks(results: list[SearchResult]) -> list[SearchResult]:
 
 
 def _trim(text: str, cap: int = CHUNK_CHAR_CAP) -> str:
-    """Collapse whitespace, then cut to cap at a sentence end or a space."""
+    """Collapse whitespace, then cut to cap at a sentence end or a space.
+
+    A cut at a sentence end gives "<sentence> ..." (no four dots in a row);
+    a cut at a space or at the cap gives "<words>...".
+    """
     text = " ".join(text.split())
     if len(text) <= cap:
         return text
@@ -147,10 +151,9 @@ def _trim(text: str, cap: int = CHUNK_CHAR_CAP) -> str:
         default=0,
     )
     if sentence_end > cap / 2:
-        cut = sentence_end
-    else:
-        space = text.rfind(" ", 0, cap + 1)
-        cut = space if space > 0 else cap
+        return f"{text[:sentence_end]} {ELLIPSIS}"
+    space = text.rfind(" ", 0, cap + 1)
+    cut = space if space > 0 else cap
     return text[:cut].rstrip() + ELLIPSIS
 
 
