@@ -133,6 +133,23 @@ def _select_chunks(results: list[SearchResult]) -> list[SearchResult]:
     return [top, *(r for r in results[1:MAX_LESSON_CHUNKS] if r.section == top.section)]
 
 
+def _strip_heading(text: str, heading: str) -> str:
+    """Drop the first line of text if it is the heading (whitespace collapsed).
+
+    Every chunk text begins with its own heading line; the reply prints the
+    heading separately, so this keeps it from showing twice.
+    """
+    first, _, rest = text.partition("\n")
+    if " ".join(first.split()) == " ".join(heading.split()):
+        return rest
+    return text
+
+
+def _block(heading: str, body: str) -> str:
+    """The heading line, then the body on the next line if there is one."""
+    return f"{heading}\n{body}" if body else heading
+
+
 def _trim(text: str, cap: int = CHUNK_CHAR_CAP) -> str:
     """Collapse whitespace, then cut to cap at a sentence end or a space.
 
@@ -188,11 +205,14 @@ def answer(
         results = _select_chunks(_retrieve(question, db_path))
         if not results:
             return TutorReply("lesson", NOT_FOUND_MESSAGE, reason, None)
-        texts = [_trim(r.text) for r in results]
-        pairs = list(zip(results, texts, strict=True))
-        notes = "\n\n".join(f"{r.heading}\n{t}" for r, t in pairs)
+        blocks = [
+            _block(r.heading, _trim(_strip_heading(r.text, r.heading))) for r in results
+        ]
+        notes = "\n\n".join(blocks)
+        # Chunk has no heading field, so the explainer gets it in the text.
         chunks: list[Chunk] = [
-            {"id": r.chunk_id, "kind": r.kind, "text": t} for r, t in pairs
+            {"id": r.chunk_id, "kind": r.kind, "text": b}
+            for r, b in zip(results, blocks, strict=True)
         ]
         words = _explain(explainer, _build_prompt(question, None, chunks))
         return TutorReply("lesson", _with_words(notes, words), reason, None)

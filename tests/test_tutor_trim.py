@@ -151,6 +151,101 @@ def test_whitespace_is_collapsed(monkeypatch: pytest.MonkeyPatch) -> None:
     assert text == "Made up heading 1\nMade up note with gaps."
 
 
+def _headed(chunk_id: int, section: str, body: str) -> SearchResult:
+    """A result whose text begins with its own heading line, as chunk.py makes."""
+    heading = f"Made up heading {chunk_id}"
+    return _result(chunk_id, section, f"{heading}\n{body}")
+
+
+def test_heading_line_is_shown_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    results = [
+        _headed(1, "S1", "First made up body."),
+        _headed(2, "S1", "Second made up body."),
+    ]
+    _fake_lesson(monkeypatch, results)
+    text = answer("made up question", LEXICON, DB_PATH).text
+    assert text == (
+        "Made up heading 1\nFirst made up body.\n\n"
+        "Made up heading 2\nSecond made up body."
+    )
+    assert text.count("Made up heading 1") == 1
+    assert text.count("Made up heading 2") == 1
+
+
+def test_heading_match_ignores_extra_whitespace(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    results = [_result(4, "S1", "  Made  up\theading 4 \r\nMade up body.")]
+    _fake_lesson(monkeypatch, results)
+    text = answer("made up question", LEXICON, DB_PATH).text
+    assert text == "Made up heading 4\nMade up body."
+
+
+def test_heading_does_not_count_against_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    body = "w" * CHUNK_CHAR_CAP
+    results = [_headed(1, "S1", body)]
+    _fake_lesson(monkeypatch, results)
+    text = answer("made up question", LEXICON, DB_PATH).text
+    # A body exactly at the cap is shown whole, with no ellipsis.
+    assert text == "Made up heading 1\n" + body
+    assert ELLIPSIS not in text
+
+
+def test_long_body_is_cut_against_cap_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    body = "z" * (CHUNK_CHAR_CAP + 50)
+    results = [_headed(1, "S1", body)]
+    _fake_lesson(monkeypatch, results)
+    text = answer("made up question", LEXICON, DB_PATH).text
+    assert text == "Made up heading 1\n" + "z" * CHUNK_CHAR_CAP + ELLIPSIS
+
+
+def test_first_line_not_heading_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    results = [_result(1, "S1", "Made up heading 1 extra\nMade up body.")]
+    _fake_lesson(monkeypatch, results)
+    text = answer("made up question", LEXICON, DB_PATH).text
+    assert text == "Made up heading 1\nMade up heading 1 extra Made up body."
+
+
+def test_empty_body_shows_only_heading(monkeypatch: pytest.MonkeyPatch) -> None:
+    results = [_headed(1, "S1", "  \n "), _headed(2, "S1", "Made up body.")]
+    _fake_lesson(monkeypatch, results)
+    text = answer("made up question", LEXICON, DB_PATH).text
+    assert text == "Made up heading 1\n\nMade up heading 2\nMade up body."
+
+
+def test_heading_only_text_shows_only_heading(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    results = [_result(1, "S1", "Made up heading 1")]
+    _fake_lesson(monkeypatch, results)
+    text = answer("made up question", LEXICON, DB_PATH).text
+    assert text == "Made up heading 1"
+
+
+def test_explainer_gets_each_heading_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    results = [
+        _headed(1, "S1", "First made up body."),
+        _headed(2, "S1", "Second made up body."),
+    ]
+    _fake_lesson(monkeypatch, results)
+    seen: list[str] = []
+
+    def explainer(messages: list[dict[str, str]]) -> str:
+        seen.append(messages[-1]["content"])
+        return "Made up words."
+
+    answer("made up question", LEXICON, DB_PATH, explainer)
+    assert len(seen) == 1
+    assert seen[0].count("Made up heading 1") == 1
+    assert seen[0].count("Made up heading 2") == 1
+    assert "Made up heading 1\nFirst made up body." in seen[0]
+    assert "Made up heading 2\nSecond made up body." in seen[0]
+
+
 def test_empty_retrieval_still_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
     _fake_lesson(monkeypatch, [])
 
