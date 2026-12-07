@@ -62,8 +62,9 @@ def ask(tutor: Tutor, question: str) -> GuiResult:
 
 
 def format_result(result: GuiResult) -> str:
-    """The label, then the interpreted equation if any, then the reply text."""
-    lines = [result.label]
-    if result.interpreted is not None:
-        lines.append(f"Interpreted as: {result.interpreted}")
-    return "\n".join(lines) + "\n\n" + result.text
+    """The label, then the reply text.
+
+    A solved reply already names the equation it read, so the interpreted
+    field is not shown again here.
+    """
+    return result.label + "\n\n" + result.text

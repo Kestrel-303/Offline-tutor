@@ -89,11 +89,10 @@ def test_question_is_stripped(monkeypatch: pytest.MonkeyPatch) -> None:
     assert seen == ["made up question"]
 
 
-def test_format_with_interpreted() -> None:
+def test_format_does_not_repeat_interpreted() -> None:
     result = GuiResult("Solved", "Made up steps.", "9x + 1 = 10")
-    assert format_result(result) == (
-        "Solved\nInterpreted as: 9x + 1 = 10\n\nMade up steps."
-    )
+    assert format_result(result) == "Solved\n\nMade up steps."
+    assert "Interpreted as" not in format_result(result)
 
 
 def test_format_without_interpreted() -> None:

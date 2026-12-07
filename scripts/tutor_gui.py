@@ -6,7 +6,8 @@ offline_tutor.gui_core; this file only builds the screen.
 """
 
 # gradio is an optional install, so pyright may not find it on every machine.
-# pyright: reportMissingImports=false
+# pyright also reports gr.themes as "not exported" from gradio; it works at runtime.
+# pyright: reportMissingImports=false, reportPrivateImportUsage=false
 
 import argparse
 import os
@@ -37,9 +38,7 @@ def build_screen(tutor: gui_core.Tutor):
     def reply(question: str) -> str:
         return gui_core.format_result(gui_core.ask(tutor, question))
 
-    with gr.Blocks(
-        title=gui_core.TITLE, theme=THEME, analytics_enabled=False
-    ) as screen:
+    with gr.Blocks(title=gui_core.TITLE, analytics_enabled=False) as screen:
         gr.Markdown(f"# {gui_core.TITLE}")
         question = gr.Textbox(
             label="Your question",
@@ -68,7 +67,10 @@ def main() -> None:
     db_path: Path = args.db
     if not db_path.exists():
         sys.exit(f"{db_path} not found; run scripts/build_lessons_db.py first.")
-    build_screen(gui_core.load(db_path)).launch(server_name=HOST, share=False)
+    # Gradio 6 takes the theme in launch(); Blocks(theme=...) only warns.
+    build_screen(gui_core.load(db_path)).launch(
+        server_name=HOST, share=False, theme=THEME
+    )
 
 
 if __name__ == "__main__":
