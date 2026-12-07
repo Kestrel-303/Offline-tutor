@@ -1,0 +1,174 @@
+"""Tests for trimming the lesson route (no model, no database).
+
+Routing and retrieval are replaced by fakes; every chunk text is made up.
+"""
+
+from pathlib import Path
+
+import pytest
+
+import offline_tutor.tutor as tutor
+from offline_tutor.lesson_db import SearchResult
+from offline_tutor.router import REFUSAL_MESSAGE, Lexicon, RouteDecision
+from offline_tutor.tutor import CHUNK_CHAR_CAP, ELLIPSIS, answer
+
+LEXICON = Lexicon(frozenset(), frozenset())
+DB_PATH = Path("unused.db")
+
+
+def _result(chunk_id: int, section: str, text: str) -> SearchResult:
+    heading = f"Made up heading {chunk_id}"
+    return SearchResult(
+        chunk_id, -1.0, 1.0, section, heading, "explanation", 1, 1, text
+    )
+
+
+def _fake_lesson(monkeypatch: pytest.MonkeyPatch, results: list[SearchResult]) -> None:
+    """Route every question to the lesson and retrieve the given results."""
+    monkeypatch.setattr(
+        tutor, "route", lambda q, lex: RouteDecision("explain_lesson", "lesson_match")
+    )
+    monkeypatch.setattr(tutor, "_retrieve", lambda q, db: list(results))
+
+
+def test_one_short_chunk_is_shown_whole(monkeypatch: pytest.MonkeyPatch) -> None:
+    results = [_result(1, "S1", "Alpha made up note. Beta made up note.")]
+    _fake_lesson(monkeypatch, results)
+    reply = answer("made up question", LEXICON, DB_PATH)
+    assert reply.kind == "lesson"
+    assert reply.text == "Made up heading 1\nAlpha made up note. Beta made up note."
+
+
+def test_three_same_section_chunks_give_two(monkeypatch: pytest.MonkeyPatch) -> None:
+    results = [
+        _result(7, "S1", "First ranked made up."),
+        _result(3, "S1", "Second ranked made up."),
+        _result(5, "S1", "Third ranked made up."),
+    ]
+    _fake_lesson(monkeypatch, results)
+    text = answer("made up question", LEXICON, DB_PATH).text
+    assert "First ranked made up." in text
+    assert "Second ranked made up." in text
+    assert "Third ranked made up." not in text
+    # Rank order is kept: the top-ranked chunk comes first.
+    assert text.index("First ranked") < text.index("Second ranked")
+
+
+def test_second_chunk_from_other_section_is_dropped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    results = [
+        _result(1, "S1", "Top made up."),
+        _result(2, "S2", "Other section made up."),
+        _result(3, "S1", "Same section but third made up."),
+    ]
+    _fake_lesson(monkeypatch, results)
+    text = answer("made up question", LEXICON, DB_PATH).text
+    assert text == "Made up heading 1\nTop made up."
+
+
+def test_explainer_sees_only_shown_trimmed_chunks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    long_text = "Made up words go here. " * 60
+    results = [_result(1, "S1", long_text), _result(2, "S2", "Hidden made up.")]
+    _fake_lesson(monkeypatch, results)
+    seen: list[str] = []
+
+    def explainer(messages: list[dict[str, str]]) -> str:
+        seen.append(messages[-1]["content"])
+        return "Made up words."
+
+    answer("made up question", LEXICON, DB_PATH, explainer)
+    assert len(seen) == 1
+    assert "Hidden made up." not in seen[0]
+    assert tutor._trim(long_text) in seen[0]
+    assert long_text.strip() not in seen[0]
+
+
+def test_trim_cuts_at_last_sentence_end_past_half() -> None:
+    first = "a" * 350 + "."
+    second = " " + "b" * 200 + "."
+    text = first + second + " " + "c" * 300
+    trimmed = tutor._trim(text)
+    assert trimmed == first + second + ELLIPSIS
+    assert len(trimmed) - len(ELLIPSIS) <= CHUNK_CHAR_CAP
+
+
+def test_trim_cuts_at_space_when_sentence_end_is_early() -> None:
+    words = " ".join(["word"] * 200)  # 999 characters, no sentence end
+    text = "Short. " + words
+    trimmed = tutor._trim(text)
+    assert trimmed.endswith(ELLIPSIS)
+    body = trimmed[: -len(ELLIPSIS)]
+    assert len(body) <= CHUNK_CHAR_CAP
+    assert body.endswith("word")
+    assert len(body) > CHUNK_CHAR_CAP - len(" word")
+    assert text.startswith(body)
+
+
+def test_trim_ignores_decimal_point_as_sentence_end() -> None:
+    text = "x" * 400 + " 2.5 " + "y " * 200
+    trimmed = tutor._trim(text)
+    assert trimmed.endswith(ELLIPSIS)
+    assert not trimmed.endswith("2." + ELLIPSIS)
+    assert len(trimmed) - len(ELLIPSIS) <= CHUNK_CHAR_CAP
+
+
+def test_trim_with_no_space_cuts_at_cap() -> None:
+    trimmed = tutor._trim("z" * (CHUNK_CHAR_CAP + 50))
+    assert trimmed == "z" * CHUNK_CHAR_CAP + ELLIPSIS
+
+
+def test_text_at_cap_is_unchanged() -> None:
+    text = "q" * (CHUNK_CHAR_CAP - 1) + "."
+    assert tutor._trim(text) == text
+
+
+def test_whitespace_is_collapsed(monkeypatch: pytest.MonkeyPatch) -> None:
+    results = [_result(1, "S1", "  Made\n\nup \t note\r\n  with   gaps.  ")]
+    _fake_lesson(monkeypatch, results)
+    text = answer("made up question", LEXICON, DB_PATH).text
+    assert text == "Made up heading 1\nMade up note with gaps."
+
+
+def test_empty_retrieval_still_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
+    _fake_lesson(monkeypatch, [])
+
+    def explainer(messages: list[dict[str, str]]) -> str:
+        raise AssertionError("explainer must not be called without chunks")
+
+    reply = answer("made up question", LEXICON, DB_PATH, explainer)
+    assert reply.kind == "lesson"
+    assert reply.text == tutor.NOT_FOUND_MESSAGE
+    assert reply.route_reason == "lesson_match"
+    assert reply.interpreted is None
+
+
+def test_solve_reply_is_unchanged(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        tutor,
+        "route",
+        lambda q, lex: RouteDecision("solve_equation", "equation_detected"),
+    )
+
+    def no_retrieval(q: str, db: Path) -> list[SearchResult]:
+        raise AssertionError("solve route must not retrieve")
+
+    monkeypatch.setattr(tutor, "_retrieve", no_retrieval)
+    reply = answer("2x + 3 = 7", LEXICON, DB_PATH)
+    assert reply.kind == "solved"
+    assert reply.interpreted == "2x + 3 = 7"
+    assert reply.text.startswith("I read your equation as: 2x + 3 = 7\n\n1. ")
+    assert reply.text.endswith("\n\nAnswer: x = 2.")
+    assert ELLIPSIS not in reply.text
+
+
+def test_refusal_reply_is_unchanged(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        tutor, "route", lambda q, lex: RouteDecision("refuse", "inequality_sign")
+    )
+    reply = answer("made up question", LEXICON, DB_PATH)
+    assert reply.kind == "refusal"
+    assert reply.text == REFUSAL_MESSAGE == "I can't help with that"
+    assert reply.interpreted is None
