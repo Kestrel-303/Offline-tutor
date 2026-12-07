@@ -14,8 +14,8 @@ from offline_tutor.equations import Solution, classify, solve_linear
 from offline_tutor.grader import to_rational
 from offline_tutor.quiz import (
     QuizQuestion,
+    QuizVerificationError,
     SkillId,
-    VerificationError,
     check_quiz_answer,
     format_equation,
     generate_quiz,
@@ -322,17 +322,17 @@ def test_wrong_solver_answer_raises(monkeypatch: pytest.MonkeyPatch) -> None:
         )
 
     monkeypatch.setattr(quiz, "solve_linear", wrong)
-    with pytest.raises(VerificationError):
+    with pytest.raises(QuizVerificationError):
         generate_quiz(1, 1)
 
 
 def test_wrong_classification_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(quiz, "classify", lambda text: "linear_other")
-    with pytest.raises(VerificationError):
+    with pytest.raises(QuizVerificationError):
         generate_quiz(1, 1)
 
 
 def test_no_distinct_question_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(quiz, "_draw", lambda rng, skill: ("3x + 5 = 20", 5))
-    with pytest.raises(VerificationError):
+    with pytest.raises(QuizVerificationError):
         generate_quiz(1, 2)

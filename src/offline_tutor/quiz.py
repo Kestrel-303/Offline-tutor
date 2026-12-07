@@ -4,7 +4,7 @@ No language model is involved. Each question is built from a template by
 picking the integer answer x0 first, then the coefficients, then computing
 the constant so that x0 is the solution. Every question is then checked by
 the equation engine and the grader before it is returned; any mismatch is a
-bug and raises VerificationError instead of being skipped.
+bug and raises QuizVerificationError instead of being skipped.
 
 Determinism: all draws come from one local random.Random(seed), in order, so
 the same seed and arguments always give the same quiz, and a short quiz is a
@@ -33,7 +33,7 @@ _COEF = range(2, 10)
 _CONST = range(-20, 21)
 
 
-class VerificationError(Exception):
+class QuizVerificationError(Exception):
     """A generated question failed verification, or no distinct one was found."""
 
 
@@ -111,24 +111,24 @@ def _reveals_answer(text: str, x0: int) -> bool:
 
 
 def _verify(equation: str, x0: int) -> tuple[Expected, Solution]:
-    """Check one generated equation. Raises VerificationError on any mismatch."""
+    """Check one generated equation. Raises QuizVerificationError on any mismatch."""
     answer = sp.Integer(x0)
     try:
         solution = solve_linear(equation)
     except EquationError as exc:
-        raise VerificationError(f"solver rejected {equation!r}: {exc}") from exc
+        raise QuizVerificationError(f"solver rejected {equation!r}: {exc}") from exc
     if solution.outcome != "unique" or solution.answer != answer:
-        raise VerificationError(
+        raise QuizVerificationError(
             f"{equation!r}: solver gave {solution.outcome} {solution.answer}, "
             f"expected x = {x0}"
         )
     kind = classify(equation)
     if kind != "linear_one_var":
-        raise VerificationError(f"{equation!r} classified as {kind}")
+        raise QuizVerificationError(f"{equation!r} classified as {kind}")
     expected = Expected("x", "unique", answer)
     grade = check_answer(str(x0), expected)
     if grade.verdict != "correct":
-        raise VerificationError(
+        raise QuizVerificationError(
             f"{equation!r}: grader gave {grade.verdict}/{grade.code} for {x0}"
         )
     return expected, solution
@@ -152,7 +152,7 @@ def _draw_distinct(
         # e.g. "5x = 4x + 3" whose first step ends "x = 3".
         if _hint_ok(solution, x0):
             return equation, expected, solution
-    raise VerificationError(
+    raise QuizVerificationError(
         f"no distinct question found in {MAX_DRAWS} draws (seed {seed})"
     )
 
@@ -163,7 +163,7 @@ def generate_quiz(
     """Generate `count` distinct verified questions from `seed`.
 
     skill=None picks a template for each question. Raises ValueError for a
-    count outside 1..20 or an unknown skill, and VerificationError if a
+    count outside 1..20 or an unknown skill, and QuizVerificationError if a
     question fails verification or no distinct one is found in MAX_DRAWS.
     """
     if not MIN_COUNT <= count <= MAX_COUNT:
