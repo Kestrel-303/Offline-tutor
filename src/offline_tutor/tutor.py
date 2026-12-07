@@ -134,15 +134,39 @@ def _select_chunks(results: list[SearchResult]) -> list[SearchResult]:
 
 
 def _strip_heading(text: str, heading: str) -> str:
-    """Drop the first line of text if it is the heading (whitespace collapsed).
+    """Drop the heading from the start of text (whitespace collapsed).
 
-    Every chunk text begins with its own heading line; the reply prints the
-    heading separately, so this keeps it from showing twice.
+    Every chunk text begins with its own heading, either as its own first
+    line or followed by the body on the same line; the reply prints the
+    heading separately, so this keeps it from showing twice. A heading that
+    runs on into the same word (no space after it) is not removed.
     """
     first, _, rest = text.partition("\n")
-    if " ".join(first.split()) == " ".join(heading.split()):
+    collapsed_heading = " ".join(heading.split())
+    if " ".join(first.split()) == collapsed_heading:
         return rest
+    collapsed = " ".join(text.split())
+    if collapsed_heading and collapsed.startswith(collapsed_heading):
+        after = collapsed[len(collapsed_heading) :]
+        if not after or after.startswith(" "):
+            return after[1:]
     return text
+
+
+def _is_step_number(text: str, i: int) -> bool:
+    """True if the token just before text[i] is a step number.
+
+    That is digits only, and either the first token of text or right after
+    the word "Step" (any case). text has single spaces only.
+    """
+    start = text.rfind(" ", 0, i) + 1
+    token = text[start:i]
+    if not (token.isascii() and token.isdigit()):
+        return False
+    if start == 0:
+        return True
+    before = text[text.rfind(" ", 0, start - 1) + 1 : start - 1]
+    return before.lower() == "step"
 
 
 def _block(heading: str, body: str) -> str:
@@ -154,7 +178,8 @@ def _trim(text: str, cap: int = CHUNK_CHAR_CAP) -> str:
     """Collapse whitespace, then cut to cap at a sentence end or a space.
 
     A cut at a sentence end gives "<sentence> ..." (no four dots in a row);
-    a cut at a space or at the cap gives "<words>...".
+    a cut at a space or at the cap gives "<words>...". The stop after a step
+    number ("Step 2.") is not a sentence end.
     """
     text = " ".join(text.split())
     if len(text) <= cap:
@@ -163,7 +188,9 @@ def _trim(text: str, cap: int = CHUNK_CHAR_CAP) -> str:
         (
             i + 1
             for i in range(cap)
-            if text[i] in ".!?" and (i + 1 == len(text) or text[i + 1] == " ")
+            if text[i] in ".!?"
+            and (i + 1 == len(text) or text[i + 1] == " ")
+            and not _is_step_number(text, i)
         ),
         default=0,
     )

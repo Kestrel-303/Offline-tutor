@@ -134,6 +134,37 @@ def test_trim_ignores_decimal_point_as_sentence_end() -> None:
     assert len(trimmed) - len(ELLIPSIS) <= CHUNK_CHAR_CAP
 
 
+@pytest.mark.parametrize("word", ["Step", "step", "STEP"])
+def test_trim_skips_step_number_for_earlier_sentence_end(word: str) -> None:
+    first = "a" * 350 + "."
+    text = first + " " + "b" * 100 + f" {word} 2. " + "c" * 300
+    trimmed = tutor._trim(text)
+    assert trimmed == first + " " + ELLIPSIS
+    assert not trimmed.endswith("2. " + ELLIPSIS)
+
+
+def test_trim_skips_step_number_for_space_cut() -> None:
+    text = "a" * 400 + " Step 2. " + "c " * 200
+    trimmed = tutor._trim(text)
+    assert not trimmed.endswith("Step 2. " + ELLIPSIS)
+    assert not trimmed.endswith("Step 2." + ELLIPSIS)
+    assert trimmed.endswith("c" + ELLIPSIS)
+    body = trimmed[: -len(ELLIPSIS)]
+    assert len(body) <= CHUNK_CHAR_CAP
+    assert text.startswith(body)
+
+
+def test_trim_skips_number_as_first_token() -> None:
+    text = "123456789. made up words"
+    assert tutor._trim(text, cap=16) == "123456789. made" + ELLIPSIS
+
+
+def test_trim_keeps_sentence_ending_in_a_number() -> None:
+    first = "a" * 350 + " so x = 4."
+    text = first + " Next " + "e " * 200
+    assert tutor._trim(text) == first + " " + ELLIPSIS
+
+
 def test_trim_with_no_space_cuts_at_cap() -> None:
     trimmed = tutor._trim("z" * (CHUNK_CHAR_CAP + 50))
     assert trimmed == "z" * CHUNK_CHAR_CAP + ELLIPSIS
@@ -203,11 +234,60 @@ def test_long_body_is_cut_against_cap_alone(
     assert text == "Made up heading 1\n" + "z" * CHUNK_CHAR_CAP + ELLIPSIS
 
 
-def test_first_line_not_heading_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_heading_prefix_of_first_line_is_stripped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     results = [_result(1, "S1", "Made up heading 1 extra\nMade up body.")]
     _fake_lesson(monkeypatch, results)
     text = answer("made up question", LEXICON, DB_PATH).text
-    assert text == "Made up heading 1\nMade up heading 1 extra Made up body."
+    assert text == "Made up heading 1\nextra Made up body."
+
+
+def test_heading_on_same_line_is_shown_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    results = [
+        _result(1, "S1", "Made up heading 1 First made up body."),
+        _result(2, "S1", "  Made up\theading 2   Second made up body."),
+    ]
+    _fake_lesson(monkeypatch, results)
+    text = answer("made up question", LEXICON, DB_PATH).text
+    assert text == (
+        "Made up heading 1\nFirst made up body.\n\n"
+        "Made up heading 2\nSecond made up body."
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Made up heading 1\nMade up body.", "Made up body."),
+        ("Made up heading 1 Made up body.", "Made up body."),
+        ("Made up\nheading 1 Made up body.", "Made up body."),
+        ("Made up heading 1", ""),
+    ],
+)
+def test_strip_heading_both_forms(text: str, expected: str) -> None:
+    assert tutor._strip_heading(text, "Made up heading 1") == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Made up heading 1extra made up body.",
+        "Made up heading 12 made up body.",
+        "Other made up line\nMade up heading 1 made up body.",
+    ],
+)
+def test_heading_running_into_a_word_is_kept(text: str) -> None:
+    assert tutor._strip_heading(text, "Made up heading 1") == text
+
+
+def test_same_word_heading_prefix_is_shown(monkeypatch: pytest.MonkeyPatch) -> None:
+    results = [_result(1, "S1", "Made up heading 1extra made up body.")]
+    _fake_lesson(monkeypatch, results)
+    text = answer("made up question", LEXICON, DB_PATH).text
+    assert text == "Made up heading 1\nMade up heading 1extra made up body."
 
 
 def test_empty_body_shows_only_heading(monkeypatch: pytest.MonkeyPatch) -> None:
