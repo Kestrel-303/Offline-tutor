@@ -29,6 +29,12 @@ UNREADABLE_MESSAGE = (
 NOT_FOUND_MESSAGE = "I could not find that in the lesson."
 EXPLAINER_HEADING = "In words:"
 
+# Lesson route: show at most this many chunks, each cut to CHUNK_CHAR_CAP
+# characters (before the ELLIPSIS, and the space before it, are added).
+MAX_LESSON_CHUNKS = 2
+CHUNK_CHAR_CAP = 600
+ELLIPSIS = "..."
+
 
 @dataclass(frozen=True)
 class TutorReply:
@@ -110,13 +116,89 @@ def _format_solution(solution: Solution) -> str | None:
 
 
 def _retrieve(question: str, db_path: Path) -> list[SearchResult]:
+    """Search results in rank order, best first."""
     uri = Path(db_path).resolve().as_uri() + "?mode=ro"
     conn = sqlite3.connect(uri, uri=True)
     try:
-        results = search(conn, question)
+        return search(conn, question)
     finally:
         conn.close()
-    return sorted(results, key=lambda r: r.chunk_id)
+
+
+def _select_chunks(results: list[SearchResult]) -> list[SearchResult]:
+    """The top-ranked result, plus the next one only if in the same section."""
+    if not results:
+        return []
+    top = results[0]
+    return [top, *(r for r in results[1:MAX_LESSON_CHUNKS] if r.section == top.section)]
+
+
+def _strip_heading(text: str, heading: str) -> str:
+    """Drop the heading from the start of text (whitespace collapsed).
+
+    Every chunk text begins with its own heading, either as its own first
+    line or followed by the body on the same line; the reply prints the
+    heading separately, so this keeps it from showing twice. A heading that
+    runs on into the same word (no space after it) is not removed.
+    """
+    first, _, rest = text.partition("\n")
+    collapsed_heading = " ".join(heading.split())
+    if " ".join(first.split()) == collapsed_heading:
+        return rest
+    collapsed = " ".join(text.split())
+    if collapsed_heading and collapsed.startswith(collapsed_heading):
+        after = collapsed[len(collapsed_heading) :]
+        if not after or after.startswith(" "):
+            return after[1:]
+    return text
+
+
+def _is_step_number(text: str, i: int) -> bool:
+    """True if the token just before text[i] is a step number.
+
+    That is digits only, and either the first token of text or right after
+    the word "Step" (any case). text has single spaces only.
+    """
+    start = text.rfind(" ", 0, i) + 1
+    token = text[start:i]
+    if not (token.isascii() and token.isdigit()):
+        return False
+    if start == 0:
+        return True
+    before = text[text.rfind(" ", 0, start - 1) + 1 : start - 1]
+    return before.lower() == "step"
+
+
+def _block(heading: str, body: str) -> str:
+    """The heading line, then the body on the next line if there is one."""
+    return f"{heading}\n{body}" if body else heading
+
+
+def _trim(text: str, cap: int = CHUNK_CHAR_CAP) -> str:
+    """Collapse whitespace, then cut to cap at a sentence end or a space.
+
+    A cut at a sentence end gives "<sentence> ..." (no four dots in a row);
+    a cut at a space or at the cap gives "<words>...". The stop after a step
+    number ("Step 2.") is not a sentence end.
+    """
+    text = " ".join(text.split())
+    if len(text) <= cap:
+        return text
+    sentence_end = max(
+        (
+            i + 1
+            for i in range(cap)
+            if text[i] in ".!?"
+            and (i + 1 == len(text) or text[i + 1] == " ")
+            and not _is_step_number(text, i)
+        ),
+        default=0,
+    )
+    if sentence_end > cap / 2:
+        return f"{text[:sentence_end]} {ELLIPSIS}"
+    space = text.rfind(" ", 0, cap + 1)
+    cut = space if space > 0 else cap
+    return text[:cut].rstrip() + ELLIPSIS
 
 
 def _with_words(text: str, words: str | None) -> str:
@@ -147,12 +229,17 @@ def answer(
         )
 
     if decision.route == "explain_lesson":
-        results = _retrieve(question, db_path)
+        results = _select_chunks(_retrieve(question, db_path))
         if not results:
             return TutorReply("lesson", NOT_FOUND_MESSAGE, reason, None)
-        notes = "\n\n".join(f"{r.heading}\n{r.text}" for r in results)
+        blocks = [
+            _block(r.heading, _trim(_strip_heading(r.text, r.heading))) for r in results
+        ]
+        notes = "\n\n".join(blocks)
+        # Chunk has no heading field, so the explainer gets it in the text.
         chunks: list[Chunk] = [
-            {"id": r.chunk_id, "kind": r.kind, "text": r.text} for r in results
+            {"id": r.chunk_id, "kind": r.kind, "text": b}
+            for r, b in zip(results, blocks, strict=True)
         ]
         words = _explain(explainer, _build_prompt(question, None, chunks))
         return TutorReply("lesson", _with_words(notes, words), reason, None)
