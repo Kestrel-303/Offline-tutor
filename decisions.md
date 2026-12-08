@@ -289,15 +289,17 @@ Router freeze IDs (CONFIRMED in docs/error_log.md on branch tomas/error-log, not
 Known limits:
 - D8: example chunks (heading like `<context> > Example N`) still show their own label twice. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
 - "Example 2." and bare list numbers can still count as sentence ends.
-- Punctuation right after a heading is not stripped.
+- Punctuation right after a stripped heading is not stripped.
 - D16 would partly strip a longer first-line title that merely starts with the heading.
-- D20: two small follow-ups are owed: a docstring sentence on the title-prefix limit; and the test renamed to rank order uses a fixture where rank equals id order, so a test with different rank and id order is owed. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- The two chunks are in best-first order, not lesson order.
+- D20: Ezana withdrew his note that a rank-versus-id test was needed, because rank order is already tested in tests/test_tutor_trim.py with ids 7, 3, 5 (REPORTED, Ezana, 2026-12-08). Remaining OPTIONAL follow-ups, all small: revert the rename of the test in tests/test_tutor.py (its name now overclaims) or add a comment; add a docstring sentence on the title-prefix limit (D16). Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
 
-Review status (REPORTED):
-- Ezana approved a958be9 (his message, 2026-12-07). He said he did not review bccfd04, 7085ab4 and 62b3b53 in that pass; they are not yet confirmed as reviewed.
-- tomas/tutor-trim is NOT merged.
+Review and merge status (2026-12-08):
+- Ezana approved all four commits: bccfd04, 7085ab4 and 62b3b53 (read as the combined diff) and a958be9. REPORTED (his messages of 2026-12-07 and 2026-12-08). He did not run the gates.
+- Tomas's own gates: 570 passed, ruff check clean, ruff format 46 files, pyright 0 errors. CONFIRMED (pasted terminal output).
+- tomas/tutor-trim was merged to main as c7e51c9 on 2026-12-08; the gates were run on the merged main with the same output. CONFIRMED.
 
-### 14.11 GUI (branch tomas/gui: 21a01e8, 3e3fcd6, c18f6df)
+### 14.11 GUI (branch tomas/gui: 21a01e8, 3e3fcd6, c18f6df, 4869601)
 21a01e8 is the GUI commit after the rebase onto tomas/tutor-trim.
 - D9: the branch is stacked on tomas/tutor-trim. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
 - D10: the logic is in src/offline_tutor/gui_core.py with no gradio import; a thin scripts/tutor_gui.py is the only file that imports gradio. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
@@ -307,8 +309,9 @@ Review status (REPORTED):
 - D14 and D18: pyright stays clean with and without gradio installed, through a file-level comment in scripts/tutor_gui.py only. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
 - D15: the equation is shown once (the solved reply already starts with it). Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
 - D19: Gradio 6.33.0: the theme is passed to launch(), because Blocks(theme=) is deprecated. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
-- Gradio 6.33.0 and 45 packages were installed by hand and appended to requirements-lock.txt (c18f6df); no existing lock line changed. The pyproject.toml gui group is pending one more commit at the time of writing.
-- tomas/gui is pushed (c18f6df) and NOT reviewed or merged.
+- Gradio 6.33.0 and 45 packages were installed by hand. c18f6df appended 46 lines (45 packages plus one comment) to requirements-lock.txt; no existing line changed; no llama-cpp-python pin.
+- The pyproject.toml gui group (gradio==6.33.0) is in 4869601; the message of c18f6df wrongly says it contains it.
+- tomas/gui is pushed (4869601) and awaiting Ezana's review; not merged.
 - Hand check, REPORTED by Tomas on 2026-12-07 (no output pasted): the screen solved a one-variable equation, refused an off-topic question, showed a trimmed lesson for a lesson question, and the example buttons worked.
 
 ### 14.12 Open items
@@ -316,3 +319,5 @@ Review status (REPORTED):
 - Rule 7 wording authority: Ezana's call.
 - Who merges ezana/eval-50 and ezana/eval-fresh.
 - Planned for 2026-12-08: Task D (--explain), Task B (Termux package), Task E (write-up draft and demo script).
+- Reviews pending: tomas/gui (4869601) and this decisions section.
+- Optional follow-ups from D20 (14.10): revert the test rename in tests/test_tutor.py or add a comment; add a docstring sentence on the title-prefix limit (D16).
