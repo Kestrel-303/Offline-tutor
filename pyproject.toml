@@ -17,6 +17,10 @@ dependencies = [
 extract = [
     "pymupdf==2.0",
 ]
+# Local web screen (scripts/tutor_gui.py only; the tutor core does not need it).
+gui = [
+    "gradio==6.33.0",
+]
 dev = [
     "pytest>=9.1",
     "ruff>=0.17",
