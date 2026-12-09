@@ -74,3 +74,4 @@ Add one row after each finished task. Leave "Reviewed by" blank until the review
 
 | Date | What | Written by | Reviewed by | Commit |
 |---|---|---|---|---|
+| 2026-12-09 | Lesson route: chunks shown whole (no 600-character cut, no "..."); explainer copy cut only at paragraphs to fit a 1,792-token prompt budget | Tomas (with Claude Code) | Ezana (REVIEW YES given in chat 2026-12-09; review of the diff itself not recorded) | 743c88d |
