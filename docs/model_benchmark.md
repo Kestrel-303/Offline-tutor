@@ -1,7 +1,8 @@
 # Model benchmark: explain prompt
 
-Status: harness built and tested with a fake model only. No real model has
-been run yet. No numbers below are measured until Ezana fills them in.
+Status: harness built and tested with a fake model. First real results
+(Qwen2.5-1.5B Q4_K_M, laptop only) are in "Results 2026-12-09" below. The
+template tables under "Machine" and "Results" are still blank for future runs.
 
 ## Purpose
 
@@ -67,6 +68,56 @@ Settings (proposed by Ezana and Claude chat, not yet validated):
 | model | file_type | prompt tokens (target hit) | load s | TTFT s median (min-max) | total s median (min-max) | tok/s median (min-max) | completion tokens | peak MB | identical outputs |
 |---|---|---|---|---|---|---|---|---|---|
 | | | | | | | | | | |
+
+## Results 2026-12-09
+
+Tags: CONFIRMED = raw output Ezana pasted in the hub, cross-checked against
+the result JSON files. ESTIMATE = computed from the confirmed numbers.
+REPORTED = Claude Code report in Tomas's session, not checked by hand.
+
+Run on Ezana's laptop with other apps closed. Model `qwen-q4` =
+`models/qwen2.5-1.5b-q4_k_m.gguf`, GGUF file_type 15 (Q4_K_M), 4 threads,
+llama-cpp-python 0.3.36, prompt builder `offline_tutor.explain_prompt`,
+5 counted runs plus 1 warm-up, seed 1234, temperature 0.0, max tokens 150,
+n_ctx 2048.
+
+Hardware (REPORTED): Intel Core i7-8665U, 4 cores / 8 threads, 7.8 GB RAM,
+no dedicated GPU.
+
+Peak memory is the process peak working set in MiB (bytes / 1024^2).
+
+### Run 1: target 500 prompt tokens (CONFIRMED)
+
+Result file: `results/bench_explain_20261209-112217.json` (not committed).
+
+| model | file_type | prompt tokens (target hit) | chunk ids | load s | TTFT s median (min-max) | total s median (min-max) | tok/s median (min-max) | completion tokens | peak MiB | identical outputs |
+|---|---|---|---|---|---|---|---|---|---|---|
+| qwen-q4 | 15 (Q4_K_M) | 495 (yes) | 2, 3 | 5.80 | 7.60 (7.55-7.89) | 19.50 (19.46-20.10) | 12.58 (12.28-12.63) | 150 (the max-token limit) | 1799 | yes |
+
+### Run 2: `--target-prompt-tokens 1800` (CONFIRMED)
+
+Result file: `results/bench_explain_20261209-112443.json` (not committed).
+
+| model | file_type | prompt tokens (target hit) | chunk ids | load s | TTFT s median (min-max) | total s median (min-max) | tok/s median (min-max) | completion tokens | peak MiB | identical outputs |
+|---|---|---|---|---|---|---|---|---|---|---|
+| qwen-q4 | 15 (Q4_K_M) | 979 (no) | 2, 3, 4, 5 | 3.00 | 15.16 (15.08-15.86) | 23.06 (22.98-24.38) | 12.40 (11.51-12.46) | 98 (median) | 1807 | yes |
+
+The 1,800-token target was not reachable: all 4 section 3.1 chunks together
+give 979 tokens, and the script does not pad.
+
+### Derived (ESTIMATE)
+
+- Prompt reading speed is about 65 tokens/s (495 / 7.60 = 65.1;
+  979 / 15.16 = 64.6).
+- At that speed, a full 1,800-token prompt would wait about 28 s for the
+  first token (1800 / 65 = 27.7).
+
+### Not measured
+
+- The 1,800-token worst case was not measured (the longest prompt was 979
+  tokens).
+- This benchmark does not measure explanation quality.
+- These are laptop numbers only. They are not phone numbers.
 
 ## Caveats
 
