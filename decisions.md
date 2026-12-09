@@ -1,6 +1,6 @@
 # offline-tutor: decisions and summary
  
-Last updated: 2026-10-30. Items marked **(recommended)** were suggested by Claude and not yet explicitly confirmed by you. Items marked **(estimate)** are Claude's rough numbers, not measurements.
+Last updated: 2026-12-09 (sections 14 and 15 supersede earlier sections where they conflict). Items marked **(recommended)** were suggested by Claude and not yet explicitly confirmed by you. Items marked **(estimate)** are Claude's rough numbers, not measurements.
  
 ## 1. Goal
 An offline AI tutoring app with an agent feature, built to increase educational accessibility for students in low-internet areas. A small language model runs on the device itself, so no internet is needed. The app is for the builder's college application portfolio: it needs to work and be demonstrable, not be production-ready.
@@ -198,3 +198,196 @@ Week 1 (Oct 26 - Nov 1) targets NOT met: phone measurements, Termux experiment, 
 - Task split (proposed): Tomas owns router/refusal, terminal tutor, eval runner, existing pipeline code, phone work, teacher session. Friend owns model testing (Q4 llama, fixed seed, token counts, 500-token benchmark), adversarial questions (new file), quiz templates for 3.1. Reviews cross-way. Branches, no direct pushes to main, eval files never edited after a run.
 
 - 2026-11-12 SETUP COMPLETE on both machines: same commit, same lock-file environment (freeze hashes identical), same PDF and model hashes. Friend's llama-cpp-python run (single run, specs not yet recorded): load 2.46 s, first token 1.08 s, 11.16 tokens/s, 108 tokens, correct; builder's run for comparison: 2.11 s, 0.60 s, 13.06 tokens/s. Differences within single-run noise until repeated with specs.
+
+## 14. Updates 2026-11-19, 2026-12-07 and 2026-12-08
+Tags (Rule 10): CONFIRMED = pasted terminal output, or output Ezana verified on his machine (the source is named); REPORTED = a person or Claude Code said so, no output seen; ESTIMATE = analysis or plan. Sections 14.1-14.6 are the 2026-11-19 record as drafted then; where 14.7-14.12 disagree with them, the later entries win.
+
+### 14.1 Confirmed (a builder ran it and saw the output)
+- Full test suite 442 passed; ruff check, ruff format --check and pyright clean (Tomas, branch tomas/router-refusal).
+- llama-cpp-python 0.3.36 still imports in the venv (Tomas). uv.lock (dated 2026-10-24) is an untracked leftover from early setup; it stays uncommitted and is hidden locally with .git/info/exclude.
+- The locked dev set eval/dev_questions.json has sha256 9F75C3F5B7DABDBC1FE5CA2CD89267D2E7F041F7BCE4B8AAE595D5DA033565F9 (Tomas).
+- Router constants, read from the code by Tomas: OUT_OF_LESSON_TERMS has 10 stems (applic, congruenc, dimens, inequ, non, polygon, probabl, statist, trigonometri, vector); the lesson anchors are 15 (addit, definit, elimin, equat, graphic, linear, method, remark, revis, solv, substitut, system, tabl, two, variabl). The out-of-lesson list was derived from docs/pdf_recon.md at commit 1d2dc76.
+- Router tests: 30 in tests/test_router.py (Tomas ran them).
+- Tests/grader_cases.json has 88 cases, and 134 tests with 'grader' in their name pass (Tomas, 2026-11-19)
+
+### 14.2 Reported (Claude Code said so; not independently checked)
+- The equation engine's classify() labels: linear_one_var, system, linear_other, nonlinear, no_equation, invalid.
+- The lesson vocabulary has 210 stems.
+- The eval runner (eval/run_router_eval.py): refuses to run unless the tree is clean and nothing under src/ has changed since the freeze commit; writes each result to a new file in eval/results/ and never overwrites; accepts several question files in one call. It has not been run on any labelled file. Only run() is tested, not the command-line main().
+- docs/collaboration.md is on main (commit 38f811e). Ezana's GitHub username was corrected in e6fc5e8 after Ezana reviewed it (Tomas reported the merge succeeded).
+
+### 14.3 Refusal and routing: design B (built and committed before any eval)
+This replaces the "score threshold" wording in CLAUDE.md and README.md, which still need a joint edit.
+- The model is never used, and no BM25 score is used.
+- Step A, typed equations (through the engine): linear_one_var goes to solve_equation; nonlinear is refused (nonlinear_equation); system, linear_other, no_equation and invalid continue to step B.
+- Step B, words: lowercase letters only; drop single letters and the 102 stopwords; stem with SQLite's porter tokenizer (the same as the lesson index). No content words: refuse. Any out-of-lesson term: refuse. No anchor term: refuse. Word coverage in the lesson vocabulary below MIN_COVERAGE: refuse. Otherwise explain_lesson.
+- Constants fixed before any eval: MIN_COVERAGE 0.6 (a first guess, not measured), MIN_ANCHOR_LENGTH 3, generic heading words (example, activity, exercise, unit, section, introduction, review).
+- Decision by Tomas on 2026-11-17, before any eval: removed four ordinary English words (further, regular, similar, summari) from the banned list, and dropped anchors shorter than 3 letters.
+- Known risks, not measured yet: an in-scope question with none of the 15 anchors is refused (for example one that only uses the word "coefficient"); a typed system of equations is explained from the lesson but not solved by code; "non" is banned because it comes from the Non-linear Equations section, which is not ingested.
+
+### 14.4 Evaluation integrity (Rule 7, wording as clarified by Tomas on 2026-11-17) (superseded: docs/collaboration.md is authoritative, see 14.12)
+- "Router evaluated" means any run of the router or the eval runner against any question file with expected labels, including eval/dev_questions.json. Building the router and running its unit tests on made-up data is not an evaluation.
+- Order: (1) Ezana commits eval/adversarial_questions.json without reading router code or results. (2) Tomas commits the router and records that commit ID as the freeze. (3) Tomas runs the dev set and the adversarial set in the same session on the frozen commit; each result goes to a new file under eval/results/. (4) Tomas does not open the adversarial file before step 3. (5) Router changes after step 3 are judged on new questions, not on the old sets.
+- Freeze commit: 1654704 (router constants). To be confirmed by both. (Superseded: see the freeze IDs in 14.7.)
+- The adversarial file must use the same fields and labels as the dev file: id, question and label are required; section, source, note and previous_label are optional; labels are in_scope or refuse. Any other field makes the runner abort.
+
+### 14.5 Collaboration
+- docs/collaboration.md is the source of truth for ownership, branches, fixed interfaces and the contributions log. It supersedes the "Task split (proposed)" line of 2026-11-12 at the end of section 11.
+
+### 14.6 Open and pending (as of 2026-11-19; see 14.12 for the current list)
+- Ezana: adversarial set; benchmark harness (branch ezana/model-benchmark, in progress); explanation prompt builder; quiz templates; progress tracking.
+- Tomas: first run on the dev and adversarial sets after Ezana's commit; terminal tutor (the interfaces in docs/collaboration.md must be agreed first); phone work and docs/phone-test.md.
+- Unverified: the grader's final test totals; the llama.cpp rebuild on the phone (result never reported); textbook licensing; 4 GB support.
+- Targets: the Nov 19 target (dev run recorded) is at risk because the adversarial set is not committed yet. Nov 29 and Dec 20 do not move.
+- Known issues unchanged: single-letter English words are read as variables; the grader's "rounded" code fires for 4.001 vs 4; non-ASCII characters remain in normalize.py and test_normalize.py; CLAUDE.md and README.md still say "score threshold".
+
+### 14.7 Overdue update (recorded 2026-12-07)
+Phone (CONFIRMED: measured by Tomas, pasted output; recorded in docs/phone-test.md on main, merged in f084aff; Ezana reviewed the written record, not the phone):
+- Samsung SM-M135FU, Exynos 850, 32-bit Android, Termux; llama.cpp 7d7f028 with a local patch.
+- 16-run sustained mean 2.15 tokens/s; prompt processing 4.81 to 5.05 tokens/s at 512 tokens; peak memory 1.02 GiB.
+- Meaning (ESTIMATE): interactive replies with this model on this phone are not practical.
+- The week-2 gate in section 6 (if no model gets a usable speed, the model becomes optional) is NOT triggered, because only one model was tested.
+
+Tier B and scope:
+- Tier B (the tutor on Android without the model) is a GO, decided at the Nov 29 checkpoint. REPORTED (hub status 2026-12-03; the written record was owed).
+- Tier B route: the same Python tutor in Termux as a text interface; Termux chosen over a Kotlin app. Approved by Tomas, 2026-12-07.
+- Scope decision (2026-11-24 status): scope stays linear equations, sections 3.1 and 3.2.
+
+Interfaces and plans:
+- Chunks type, agreed by both on 2026-11-24: a list of dictionaries with id (a number), kind ("explanation" or "example") and text. Renamed PromptChunk in f369a21.
+- GUI plan: a minimal Gradio GUI; Tomas owns it, Ezana reviews. Gradio is a joint dependency (Ezana agreed in the hub, 2026-12-07; REPORTED).
+
+Router freeze IDs (CONFIRMED in docs/error_log.md on branch tomas/error-log, not yet on main):
+- First freeze run: router 1654704 (2026-11-20).
+- Run 1 freeze: 4648109 (2026-11-27 18:54).
+- Run 2 freeze: ea90354 (2026-11-27 20:04, the final run).
+- Results wording for later write-ups: 47/50 on the tuned set; 24/25 on a fresh set written after the error log was seen. Never as a percentage.
+
+Added 2026-12-08 (recommended by Ezana):
+- Router fix 8d9f22f (merged as ea90354): typed-system rule, inequality-sign refusal, anchor prefix rule, TYPO_MIN_LENGTH 5. REPORTED (Ezana, 2026-12-08). Section 14.3 still describes design B as of 2026-11-19; where they differ, this entry is newer.
+- solve_linear guard: 9b9214d on branch tomas/guard-solve-linear, subject "Guard solve_linear: bracketless function names, check after analysis"; files src/offline_tutor/equations.py and tests/test_solve_linear_guard.py, 49 insertions and 8 deletions (CONFIRMED, Tomas's pasted git show --stat, 2026-12-08). It is part of origin/main (CONFIRMED, git merge-base --is-ancestor printed 0, 2026-12-08). Gates when pushed on 2026-11-25: 493 passed, 41 files formatted, pyright clean (CONFIRMED by Tomas at that time, per the hub status of 2026-11-25). Ezana's review status is not recorded here.
+- n23: the label stays in_scope; relabelling would give 48/50; not done, because docs/collaboration.md forbids changing a label to rescue a result. REPORTED (Ezana, 2026-12-08).
+
+### 14.8 Standing delegation (2026-12-07)
+- Technical decisions inside Tomas's own files are made by Tomas's side chat and Claude Code, and are recorded here ending with: "Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule." Ezana agreed to this wording (hub, 2026-12-07). REPORTED.
+- Technical decisions inside the files Ezana owns under docs/collaboration.md are made by Ezana's side chat and Claude Code and are recorded here ending with: 'Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.' A choice Ezana makes himself is recorded as 'Decided by Ezana'. REPORTED (Ezana, side chat, 2026-12-07).
+
+### 14.9 The 8 defaults and Ezana's 4 defaults of 2026-12-07
+1. Product: the Gradio app on the laptop plus the Tier B text interface in Termux. Approved by Tomas, 2026-12-07. (superseded 2026-12-09, see section 15)
+2. The model is an optional --explain in the terminal tutor and a GUI toggle: OFF by default, laptop only, run by hand, solve route only, no Rule 6 change, and no check until Ezana's explain_check.py exists. Approved by Tomas, 2026-12-07. (superseded 2026-12-09, see section 15)
+3. The lesson route is trimmed to the top chunks; the router stays FROZEN and is never run against a labelled file. Approved by Tomas, 2026-12-07. (superseded 2026-12-09, see section 15)
+4. Gradio is installed by hand with uv pip install; pyproject.toml and requirements-lock.txt change only through a joint reviewed commit. Approved by Tomas, 2026-12-07.
+5. No textbook or model files in the repo or any release; the demo shows refusal, solving and at most a few lines of lesson text. Approved by Tomas, 2026-12-07.
+6. Write-up and demo script drafts use tags and "designed for", never "helped students". Approved by Tomas, 2026-12-07.
+7. Phone files go over as a locally built zip copied by USB. Approved by Tomas, 2026-12-07. (parked 2026-12-09, see section 15)
+8. Ezana's quiz.py, progress.py and explain_check.py are not on main; Tomas does not touch them. Approved by Tomas, 2026-12-07.
+
+Ezana's 4 defaults of 2026-12-07, Decided by Ezana (REPORTED, Ezana, side chat, 2026-12-07):
+- Quiz scope is section 3.1 only.
+- Per-skill counters.
+- explain_check.py last.
+- The interface is agreed first.
+- Ezana states that Tomas agreed ("AGREED") to the quiz interface on 2026-12-07. REPORTED by Ezana; Tomas reported sending his AGREED line on 2026-12-08 (REPORTED, hub).
+
+### 14.10 Lesson-route trim (branch tomas/tutor-trim: bccfd04, 7085ab4, 62b3b53, a958be9)
+- D1: show at most 2 chunks; the second only if it has the same section as the top-ranked one. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- D2: each chunk body is cut to 600 characters: whitespace collapsed first, then cut at the last sentence end if it is past half the cap, otherwise at the last space, then an ellipsis. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- D5: ellipsis form: after a sentence end it reads `<sentence> ...`, and after a space cut `<words>...`. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- D6: no matching by subsection (revisit only if a wrong-subsection chunk is seen). Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- D7: the heading is shown once (a first line equal to the heading is removed). Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- D16: the heading is also removed when it is a prefix of the whitespace-collapsed text. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- D17: a period after `Step <number>` (or after a number that is the very first token) is not a sentence end. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- D3: tests use invented strings only. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- D4: not used.
+
+Known limits:
+- D8: example chunks (heading like `<context> > Example N`) still show their own label twice. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- "Example 2." and bare list numbers can still count as sentence ends.
+- Punctuation right after a stripped heading is not stripped.
+- D16 would partly strip a longer first-line title that merely starts with the heading.
+- The two chunks are in best-first order, not lesson order.
+- D20: Ezana withdrew his note that a rank-versus-id test was needed, because rank order is already tested in tests/test_tutor_trim.py with ids 7, 3, 5 (REPORTED, Ezana; message date not recorded). Remaining OPTIONAL follow-ups, all small: revert the rename of the test in tests/test_tutor.py (its name now overclaims) or add a comment; add a docstring sentence on the title-prefix limit (D16). Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- D22 (resolved 2026-12-09, see 14.12 and section 15; history kept): in Tomas's hand check of 2026-12-08 (REPORTED) a lesson reply stopped after Step 1 of a numbered procedure because of the 600-character cap (D2), and the two chunks shown came from different headings of section 3.2 although D1 shows the second chunk only when its section matches.
+
+Review and merge status (2026-12-08):
+- Ezana approved all four commits: bccfd04, 7085ab4 and 62b3b53 (read as the combined diff) and a958be9. REPORTED (his messages of 2026-12-07 and 2026-12-08). He did not run the gates.
+- Tomas's own gates: 570 passed, ruff check clean, ruff format 46 files, pyright 0 errors. CONFIRMED (pasted terminal output).
+- tomas/tutor-trim was merged to main as c7e51c9 on 2026-12-08; the gates were run on the merged main with the same output. CONFIRMED.
+
+### 14.11 GUI (branch tomas/gui: 21a01e8, 3e3fcd6, c18f6df, 4869601)
+21a01e8 is the GUI commit after the rebase onto tomas/tutor-trim.
+- D9: the branch is stacked on tomas/tutor-trim. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- D10: the logic is in src/offline_tutor/gui_core.py with no gradio import; a thin scripts/tutor_gui.py is the only file that imports gradio. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- D11: no model and no explain toggle yet (Task D). Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- D12: the screen is a title, one question box, a Submit button, an output with a label (Solved, Refused, From the lesson, Could not read), three example buttons with made-up strings, and a footer saying it is designed for offline use. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- D13: offline and privacy: analytics off, bound to 127.0.0.1, no share link, no upload components, and a system-fonts-only theme so no font is fetched. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- D14 and D18: pyright stays clean with and without gradio installed, through a file-level comment in scripts/tutor_gui.py only. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule. Not yet verified without gradio installed (ESTIMATE); Ezana runs the gates on the merged main without gradio.
+- D15: the equation is shown once (the solved reply already starts with it). Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- D19: Gradio 6.33.0: the theme is passed to launch(), because Blocks(theme=) is deprecated. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- Gradio 6.33.0 and 45 packages were installed by hand. c18f6df appended 46 lines (45 packages plus one comment) to requirements-lock.txt; no existing line changed; no llama-cpp-python pin.
+- The pyproject.toml gui group (gradio==6.33.0) is in 4869601; the message of c18f6df wrongly says it contains it.
+- tomas/gui head 4869601 approved by Ezana, no required changes (REPORTED, Ezana, 2026-12-08).
+- Ezana checked on his machine (CONFIRMED by Ezana): 4 commits, 5 files, 317 insertions, 0 deletions; pyproject.toml adds only the gui group gradio==6.33.0; requirements-lock.txt gets 46 added lines (45 pins plus a dated comment), no deletions, no llama-cpp-python line, no package name twice; gradio is imported only in scripts/tutor_gui.py; tests/test_gui_core.py uses only invented strings. He did not run the GUI or the gates.
+- tomas/gui was merged to main as 7f22c78 on 2026-12-08 after Ezana's review (REPORTED).
+- c7e51c9 was made on 2026-12-08 at 09:56 +0300 (CONFIRMED, Tomas's pasted output of git show -s --format=%ci c7e51c9).
+- origin/main was 7f22c78 (CONFIRMED, Tomas's pasted output of git ls-remote origin main, 2026-12-08); since then main moved to 743c88d (trim-cap merge) and 5fb3e69 (contributions-log row); origin/main is 5fb3e69 (CONFIRMED, Tomas's pasted output of git ls-remote origin refs/heads/main, 2026-12-09).
+- Gates on the merged main: 584 passed, ruff check clean, 49 files formatted, pyright 0 errors (REPORTED by Tomas, pasted in his side chat).
+- Hand check, REPORTED by Tomas on 2026-12-07 (no output pasted): the screen solved a one-variable equation, refused an off-topic question, showed a trimmed lesson for a lesson question, and the example buttons worked.
+- Hand check with Wi-Fi off (REPORTED, Tomas, 2026-12-08): the page loaded; an equation showed Solved; an off-topic question showed Refused; the footer was unchanged; no network lines in the terminal.
+
+Ezana's three optional notes (2026-12-08):
+- The footer says the screen needs no internet connection; observed once with Wi-Fi off (REPORTED).
+- D21: test_every_reply_kind_has_a_label uses a hard-coded set instead of typing.get_args of ReplyKind; it is fixed together with Task D. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- scripts/build_lessons_db.py is the real script name: CONFIRMED (Tomas's pasted terminal output: it is in the file list of origin/main and is the path in the "not found" message of scripts/tutor_gui.py).
+
+### 14.12 Open items
+- As of 2026-12-09 afternoon: tomas/error-log: approved by Ezana at f8c0fa3; the tidy is done as f5ff1f1 (removes 3 code-line references, cuts one repeated n23 sentence; only docs/error_log.md changed; diff CONFIRMED in the hub, pasted -U0 output, 2026-12-09); pushed; Ezana's yes on f5ff1f1 pending; not merged.
+- Rule 7 wording (decided): docs/collaboration.md is authoritative; Ezana accepted Tomas's statement on 2026-12-03 (REPORTED, Ezana, 2026-12-08); the stricter older wording is a practice, not the rule.
+- Merging ezana/eval-50 and ezana/eval-fresh (answered): per the hub status of 2026-12-07, Ezana merges his original commits after Tomas reviews them, gates first (REPORTED, hub status 2026-12-07).
+- Superseded 2026-12-09: see section 15 (priorities).
+- As of 2026-12-09 afternoon (merges after that are in the contributions log): Reviews pending: this decisions section (tomas/decisions-section-14), tomas/error-log f5ff1f1, tomas/delegation-v2 396faa9. Ezana approved 5965080 of this decisions section on condition that his required changes are made (REPORTED, Ezana, 2026-12-08); they are in the follow-up commit, which he checks (stat and diff only).
+- Optional follow-ups from D20 (14.10): revert the test rename in tests/test_tutor.py or add a comment; add a docstring sentence on the title-prefix limit (D16).
+- D21 (14.11): replace the hard-coded set in test_every_reply_kind_has_a_label, together with Task D.
+- D22 (14.10): RESOLVED. tomas/trim-cap head 426bae5 was merged to main as 743c88d on 2026-12-09; gates on the merged result 579 passed, ruff clean, 49 files formatted, pyright 0 errors (REPORTED, Claude Code walkthrough). The decisions are in section 15. History, as recorded on 2026-12-08: cause not yet known: the section field may be coarser than the heading, or the rule has a bug. A fix task is planned on branch tomas/trim-cap: first measure chunk lengths and the section values (numbers only, no text), then decide the cap, a step-list rule and a continuation line. Nothing is decided yet.
+
+Ezana's open items (his words; REPORTED, Ezana, 2026-12-08):
+- ezana/quiz: quiz.py and tests; commits 6b67ed3 and 08f30f6; pushed (origin/ezana/quiz exists, REPORTED, Claude Code review report 2026-12-09); gates 581 passed on f084aff is REPORTED, not CONFIRMED; merged with main 5fb3e69 in a throwaway branch: 628 passed, ruff clean, 51 files formatted, pyright 0 errors (REPORTED, Claude Code, 2026-12-09).
+- progress.py.
+  - data/progress.db is gitignored, by .gitignore line 20, the pattern *.db (CONFIRMED, Tomas's pasted output of git check-ignore -v data/progress.db, 2026-12-08).
+  - The interface (agreed 2026-12-07, REPORTED, hub status of 2026-12-08): progress.py with SkillProgress, record_attempt, get_progress, weak_topic, reset_progress.
+  - Tomas reported sending his AGREED line on 2026-12-08 (REPORTED, hub); its text is not recorded here.
+  - ezana/progress 157a2d6 is pushed (REPORTED, Ezana's walkthrough, 2026-12-09); gates 602 passed, ruff clean, 51 files formatted, pyright 0 errors (REPORTED); Tomas's review is owed.
+- explain_check.py (only if time remains).
+- The real benchmark ran on 2026-12-09 (section 15); doc commit 6031821 on ezana/model-benchmark (REPORTED, Ezana's walkthrough, pushed); Tomas's review is owed.
+
+## 15. 2026-12-09 decisions and facts
+Tags as in section 14 (Rule 10).
+
+Decisions (tomas/trim-cap, merged as 743c88d; see D22 in 14.12):
+- Shown lesson text is whole chunks, never cut; MAX_LESSON_CHUNKS stays 2. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- Explainer prompt budget: n_ctx 2048 (scripts/llama_smoke_test.py), 256 tokens reserved for the answer, prompt budget 1,792 tokens, estimated at 2 characters per token plus 8 tokens per chat message; the explainer copy is cut only between paragraphs. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- If the top heading plus first paragraph exceeds the budget, the explainer is skipped and the student still sees the full text. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- Shown text still collapses whitespace; restoring paragraph breaks is folded into the explanation work (Ezana agreed in the hub 2026-12-09). Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- tutor.py still uses its own stand-in _build_prompt, not build_explain_prompt; wiring them is part of the explanation work. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+
+Benchmark run by Ezana on 2026-12-09, raw output pasted in the hub (CONFIRMED):
+- Qwen2.5-1.5B Q4_K_M, 4 threads (CONFIRMED).
+- 495 prompt tokens: first word 7.6 s median, 12.6 tokens/s, peak 1799 MiB (CONFIRMED).
+- 979 prompt tokens: first word 15.2 s, 12.4 tokens/s, peak 1807 MiB (CONFIRMED).
+- The 1,800-token target was not reachable (4 chunks gave 979 tokens), so the worst case is not measured (CONFIRMED).
+- Outputs were identical across runs (CONFIRMED).
+- Run 1 stopped at the 150-token test limit (CONFIRMED).
+
+Model licence:
+- Qwen2.5-1.5B-Instruct is Apache-2.0 (model card, checked 2026-12-09, CONFIRMED).
+- The download source of our .gguf file is NOT recorded (open item).
+- Qwen2.5-3B-Instruct uses the qwen-research licence (CONFIRMED, model card front matter, checked 2026-12-09); not used, terms not read.
+
+Laptop (REPORTED, Claude Code report in Tomas's session, 2026-12-09): Intel Core i7-8665U, 4 cores / 8 threads, 7.8 GB RAM, no dedicated GPU.
+
+Priorities and scope, 2026-12-09 (REPORTED, Tomas, hub; Ezana's own confirmation of the new-app item is owed):
+- Tier B (phone) is parked; a laptop PC is the minimum target. Stated by Tomas (REPORTED).
+- The demo is a new desktop app replacing the Gradio screen: local sign-in profile (name and optional PIN, local only, no cloud), a home page "Welcome to Offline Tutor" with cards for Grades 9 to 12, a subject list, and a chat with modes Auto (default), Study plan, Explain, Solve. Only Grade 9 Maths is live; everything else shows "Coming soon". Stated by Tomas (REPORTED).
+- Maths explanations: longer model-written explanations grounded in the verified solution, streamed; graphs and illustrations drawn by the app; no textbook snippets or page images; linear equations only for now (non-linear needs a router change and a new question set under Rule 7); the router stays frozen. Stated by Tomas (REPORTED).
+- Defaults accepted by Tomas 2026-12-09 (REPORTED): linear only with graphs; no book snippets; benchmark first (done); Ezana owns explain_prompt.py and explain_check.py; Tomas owns the tutor and the app. Approved by Tomas, 2026-12-09 (REPORTED).
+- Delegation v2: Ezana typed his yes in the hub on 2026-12-08 19:45; Tomas confirmed in person at 19:53 (CONFIRMED in the hub). Rule 11 is on branch tomas/delegation-v2 (396faa9), merge status is in the contributions log.
