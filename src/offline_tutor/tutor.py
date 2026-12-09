@@ -8,6 +8,7 @@ language model, later) only adds words after the verified steps.
 No language model is imported here. The explainer is passed in by the caller.
 """
 
+import re
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -29,11 +30,22 @@ UNREADABLE_MESSAGE = (
 NOT_FOUND_MESSAGE = "I could not find that in the lesson."
 EXPLAINER_HEADING = "In words:"
 
-# Lesson route: show at most this many chunks, each cut to CHUNK_CHAR_CAP
-# characters (before the ELLIPSIS, and the space before it, are added).
+# Lesson route: show at most this many chunks, each one whole (chunk.py
+# already keeps a chunk at most HARD_MAX = 1500 characters).
 MAX_LESSON_CHUNKS = 2
-CHUNK_CHAR_CAP = 600
-ELLIPSIS = "..."
+
+# Explainer budget. The prompt sent to the model must leave room for the
+# answer inside the context window. N_CTX is the only context size in the
+# repo (scripts/llama_smoke_test.py); ANSWER_TOKENS covers that script's
+# max_tokens of 200 with some spare. Tokens are estimated, not counted:
+# CHARS_PER_TOKEN = 2 is deliberately low (English prose is about 4
+# characters per token, but Qwen2.5 makes every digit its own token), and
+# MESSAGE_OVERHEAD_TOKENS covers the chat-format markers around each message.
+N_CTX = 2048
+ANSWER_TOKENS = 256
+PROMPT_TOKEN_BUDGET = N_CTX - ANSWER_TOKENS
+CHARS_PER_TOKEN = 2
+MESSAGE_OVERHEAD_TOKENS = 8
 
 
 @dataclass(frozen=True)
@@ -153,52 +165,62 @@ def _strip_heading(text: str, heading: str) -> str:
     return text
 
 
-def _is_step_number(text: str, i: int) -> bool:
-    """True if the token just before text[i] is a step number.
-
-    That is digits only, and either the first token of text or right after
-    the word "Step" (any case). text has single spaces only.
-    """
-    start = text.rfind(" ", 0, i) + 1
-    token = text[start:i]
-    if not (token.isascii() and token.isdigit()):
-        return False
-    if start == 0:
-        return True
-    before = text[text.rfind(" ", 0, start - 1) + 1 : start - 1]
-    return before.lower() == "step"
-
-
 def _block(heading: str, body: str) -> str:
     """The heading line, then the body on the next line if there is one."""
     return f"{heading}\n{body}" if body else heading
 
 
-def _trim(text: str, cap: int = CHUNK_CHAR_CAP) -> str:
-    """Collapse whitespace, then cut to cap at a sentence end or a space.
+def _paragraphs(text: str) -> list[str]:
+    """Paragraphs split at blank lines, each with whitespace collapsed."""
+    paras = (" ".join(p.split()) for p in re.split(r"\n\s*\n", text))
+    return [p for p in paras if p]
 
-    A cut at a sentence end gives "<sentence> ..." (no four dots in a row);
-    a cut at a space or at the cap gives "<words>...". The stop after a step
-    number ("Step 2.") is not a sentence end.
-    """
-    text = " ".join(text.split())
-    if len(text) <= cap:
-        return text
-    sentence_end = max(
-        (
-            i + 1
-            for i in range(cap)
-            if text[i] in ".!?"
-            and (i + 1 == len(text) or text[i + 1] == " ")
-            and not _is_step_number(text, i)
-        ),
-        default=0,
+
+def _estimate_tokens(messages: list[Message]) -> int:
+    """A deliberately high token estimate for a prompt (see CHARS_PER_TOKEN)."""
+    return sum(
+        -(-len(m["content"]) // CHARS_PER_TOKEN) + MESSAGE_OVERHEAD_TOKENS
+        for m in messages
     )
-    if sentence_end > cap / 2:
-        return f"{text[:sentence_end]} {ELLIPSIS}"
-    space = text.rfind(" ", 0, cap + 1)
-    cut = space if space > 0 else cap
-    return text[:cut].rstrip() + ELLIPSIS
+
+
+def _fit_chunks(
+    question: str, results: list[SearchResult], bodies: list[list[str]]
+) -> list[Chunk]:
+    """The lesson notes for the explainer, cut to fit PROMPT_TOKEN_BUDGET.
+
+    Paragraphs are added in rank order (all of the top chunk, then the next
+    chunk) until the next one would not fit; nothing after it is sent. Cuts
+    are only ever between paragraphs. If not even the top heading and its
+    first paragraph fit, the list is empty.
+    """
+    chunks: list[Chunk] = []
+
+    def fits(extra: Chunk) -> bool:
+        prompt = _build_prompt(question, None, [*chunks, extra])
+        return _estimate_tokens(prompt) <= PROMPT_TOKEN_BUDGET
+
+    for r, paras in zip(results, bodies, strict=True):
+        kept: list[str] = []
+        for para in paras:
+            if not fits(_chunk(r, [*kept, para])):
+                break
+            kept.append(para)
+        if not kept and (paras or not fits(_chunk(r, []))):
+            break
+        chunks.append(_chunk(r, kept))
+        if len(kept) < len(paras):
+            break
+    return chunks
+
+
+def _chunk(r: SearchResult, paras: list[str]) -> Chunk:
+    # Chunk has no heading field, so the explainer gets it in the text.
+    return {
+        "id": r.chunk_id,
+        "kind": r.kind,
+        "text": _block(r.heading, " ".join(paras)),
+    }
 
 
 def _with_words(text: str, words: str | None) -> str:
@@ -232,16 +254,18 @@ def answer(
         results = _select_chunks(_retrieve(question, db_path))
         if not results:
             return TutorReply("lesson", NOT_FOUND_MESSAGE, reason, None)
-        blocks = [
-            _block(r.heading, _trim(_strip_heading(r.text, r.heading))) for r in results
-        ]
-        notes = "\n\n".join(blocks)
-        # Chunk has no heading field, so the explainer gets it in the text.
-        chunks: list[Chunk] = [
-            {"id": r.chunk_id, "kind": r.kind, "text": b}
-            for r, b in zip(results, blocks, strict=True)
-        ]
-        words = _explain(explainer, _build_prompt(question, None, chunks))
+        # Each chunk is shown whole; only the explainer's copy may be cut.
+        bodies = [_paragraphs(_strip_heading(r.text, r.heading)) for r in results]
+        notes = "\n\n".join(
+            _block(r.heading, " ".join(paras))
+            for r, paras in zip(results, bodies, strict=True)
+        )
+        chunks = _fit_chunks(question, results, bodies)
+        words = (
+            _explain(explainer, _build_prompt(question, None, chunks))
+            if chunks
+            else None
+        )
         return TutorReply("lesson", _with_words(notes, words), reason, None)
 
     return TutorReply("refusal", REFUSAL_MESSAGE, reason, None)
