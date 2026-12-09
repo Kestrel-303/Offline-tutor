@@ -10,10 +10,11 @@ import pytest
 import offline_tutor.tutor as tutor
 from offline_tutor.lesson_db import SearchResult
 from offline_tutor.router import REFUSAL_MESSAGE, Lexicon, RouteDecision
-from offline_tutor.tutor import CHUNK_CHAR_CAP, ELLIPSIS, answer
+from offline_tutor.tutor import Explainer, answer
 
 LEXICON = Lexicon(frozenset(), frozenset())
 DB_PATH = Path("unused.db")
+DOTS = "..."
 
 
 def _result(chunk_id: int, section: str, text: str) -> SearchResult:
@@ -67,7 +68,7 @@ def test_second_chunk_from_other_section_is_dropped(
     assert text == "Made up heading 1\nTop made up."
 
 
-def test_explainer_sees_only_shown_trimmed_chunks(
+def test_explainer_sees_only_shown_chunks(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     long_text = "Made up words go here. " * 60
@@ -82,97 +83,8 @@ def test_explainer_sees_only_shown_trimmed_chunks(
     answer("made up question", LEXICON, DB_PATH, explainer)
     assert len(seen) == 1
     assert "Hidden made up." not in seen[0]
-    assert tutor._trim(long_text) in seen[0]
-    assert long_text.strip() not in seen[0]
-
-
-def test_trim_cuts_at_last_sentence_end_past_half() -> None:
-    first = "a" * 350 + "."
-    second = " " + "b" * 200 + "."
-    text = first + second + " " + "c" * 300
-    trimmed = tutor._trim(text)
-    assert trimmed == first + second + " " + ELLIPSIS
-    assert len(trimmed) - len(" " + ELLIPSIS) <= CHUNK_CHAR_CAP
-
-
-def test_sentence_end_cut_has_space_before_ellipsis() -> None:
-    text = "Made up step one. " + "Made up step two goes on. " * 30
-    trimmed = tutor._trim(text)
-    assert trimmed.endswith("on. " + ELLIPSIS)
-    assert "...." not in trimmed
-    assert text.startswith(trimmed[: -len(" " + ELLIPSIS)])
-
-
-def test_space_cut_has_no_space_before_ellipsis() -> None:
-    text = "Made up opening. " + "made up words without a stop " * 30
-    trimmed = tutor._trim(text)
-    assert trimmed.endswith(ELLIPSIS)
-    body = trimmed[: -len(ELLIPSIS)]
-    assert not body.endswith(" ")
-    assert body.endswith(("made", "up", "words", "without", "a", "stop"))
-    assert text.startswith(body)
-
-
-def test_trim_cuts_at_space_when_sentence_end_is_early() -> None:
-    words = " ".join(["word"] * 200)  # 999 characters, no sentence end
-    text = "Short. " + words
-    trimmed = tutor._trim(text)
-    assert trimmed.endswith(ELLIPSIS)
-    body = trimmed[: -len(ELLIPSIS)]
-    assert len(body) <= CHUNK_CHAR_CAP
-    assert body.endswith("word")
-    assert len(body) > CHUNK_CHAR_CAP - len(" word")
-    assert text.startswith(body)
-
-
-def test_trim_ignores_decimal_point_as_sentence_end() -> None:
-    text = "x" * 400 + " 2.5 " + "y " * 200
-    trimmed = tutor._trim(text)
-    assert trimmed.endswith(ELLIPSIS)
-    assert not trimmed.endswith("2." + ELLIPSIS)
-    assert not trimmed.endswith("2. " + ELLIPSIS)
-    assert len(trimmed) - len(ELLIPSIS) <= CHUNK_CHAR_CAP
-
-
-@pytest.mark.parametrize("word", ["Step", "step", "STEP"])
-def test_trim_skips_step_number_for_earlier_sentence_end(word: str) -> None:
-    first = "a" * 350 + "."
-    text = first + " " + "b" * 100 + f" {word} 2. " + "c" * 300
-    trimmed = tutor._trim(text)
-    assert trimmed == first + " " + ELLIPSIS
-    assert not trimmed.endswith("2. " + ELLIPSIS)
-
-
-def test_trim_skips_step_number_for_space_cut() -> None:
-    text = "a" * 400 + " Step 2. " + "c " * 200
-    trimmed = tutor._trim(text)
-    assert not trimmed.endswith("Step 2. " + ELLIPSIS)
-    assert not trimmed.endswith("Step 2." + ELLIPSIS)
-    assert trimmed.endswith("c" + ELLIPSIS)
-    body = trimmed[: -len(ELLIPSIS)]
-    assert len(body) <= CHUNK_CHAR_CAP
-    assert text.startswith(body)
-
-
-def test_trim_skips_number_as_first_token() -> None:
-    text = "123456789. made up words"
-    assert tutor._trim(text, cap=16) == "123456789. made" + ELLIPSIS
-
-
-def test_trim_keeps_sentence_ending_in_a_number() -> None:
-    first = "a" * 350 + " so x = 4."
-    text = first + " Next " + "e " * 200
-    assert tutor._trim(text) == first + " " + ELLIPSIS
-
-
-def test_trim_with_no_space_cuts_at_cap() -> None:
-    trimmed = tutor._trim("z" * (CHUNK_CHAR_CAP + 50))
-    assert trimmed == "z" * CHUNK_CHAR_CAP + ELLIPSIS
-
-
-def test_text_at_cap_is_unchanged() -> None:
-    text = "q" * (CHUNK_CHAR_CAP - 1) + "."
-    assert tutor._trim(text) == text
+    # The whole chunk fits the budget, so it is sent uncut.
+    assert long_text.strip() in seen[0]
 
 
 def test_whitespace_is_collapsed(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -212,26 +124,152 @@ def test_heading_match_ignores_extra_whitespace(
     assert text == "Made up heading 4\nMade up body."
 
 
-def test_heading_does_not_count_against_cap(
+def test_body_of_old_cap_length_is_shown_whole(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    body = "w" * CHUNK_CHAR_CAP
+    body = "w" * 600
     results = [_headed(1, "S1", body)]
     _fake_lesson(monkeypatch, results)
     text = answer("made up question", LEXICON, DB_PATH).text
-    # A body exactly at the cap is shown whole, with no ellipsis.
     assert text == "Made up heading 1\n" + body
-    assert ELLIPSIS not in text
+    assert DOTS not in text
 
 
-def test_long_body_is_cut_against_cap_alone(
+def test_long_body_is_shown_whole(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    body = "z" * (CHUNK_CHAR_CAP + 50)
+    body = "z" * 1450
     results = [_headed(1, "S1", body)]
     _fake_lesson(monkeypatch, results)
     text = answer("made up question", LEXICON, DB_PATH).text
-    assert text == "Made up heading 1\n" + "z" * CHUNK_CHAR_CAP + ELLIPSIS
+    assert text == "Made up heading 1\n" + body
+
+
+def _long_body(chunk_id: int, n_paras: int) -> str:
+    """Made-up paragraphs of about 500 characters, split by blank lines."""
+    return "\n\n".join(
+        f"Para {chunk_id}-{i} " + "made up words " * 34 + f"end {chunk_id}-{i}."
+        for i in range(n_paras)
+    )
+
+
+def _para(chunk_id: int, i: int) -> str:
+    return " ".join(_long_body(chunk_id, i + 1).split("\n\n")[i].split())
+
+
+def _capture(seen: list[list[dict[str, str]]]) -> Explainer:
+    def explainer(messages: list[dict[str, str]]) -> str:
+        seen.append(messages)
+        return "Made up words."
+
+    return explainer
+
+
+def test_shown_text_is_never_cut(monkeypatch: pytest.MonkeyPatch) -> None:
+    results = [_headed(7, "S1", _long_body(7, 4)), _headed(3, "S1", _long_body(3, 4))]
+    _fake_lesson(monkeypatch, results)
+    text = answer("made up question", LEXICON, DB_PATH, _capture([])).text
+    notes = text.split("\n\n" + tutor.EXPLAINER_HEADING)[0]
+    assert not notes.endswith(DOTS)
+    assert notes.endswith("end 3-3.")
+    for chunk_id in (7, 3):
+        for i in range(4):
+            assert _para(chunk_id, i) in notes
+
+
+def test_explainer_text_fits_budget_and_cuts_at_paragraphs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Two chunks of four ~500-character paragraphs are over the budget.
+    results = [_headed(7, "S1", _long_body(7, 4)), _headed(3, "S1", _long_body(3, 4))]
+    _fake_lesson(monkeypatch, results)
+    seen: list[list[dict[str, str]]] = []
+    answer("made up question", LEXICON, DB_PATH, _capture(seen))
+    assert len(seen) == 1
+    messages = seen[0]
+    assert tutor._estimate_tokens(messages) <= tutor.PROMPT_TOKEN_BUDGET
+    total_chars = sum(len(m["content"]) for m in messages)
+    assert total_chars <= tutor.PROMPT_TOKEN_BUDGET * tutor.CHARS_PER_TOKEN
+    user = messages[-1]["content"]
+    paras = [(c, i) for c in (7, 3) for i in range(4)]
+    sent = [_para(c, i) in user for c, i in paras]
+    # Something was cut, the top chunk is whole, and what was sent is a
+    # prefix of whole paragraphs in rank order.
+    assert not all(sent)
+    assert all(sent[:4])
+    assert sent == sorted(sent, reverse=True)
+    for c, i in paras:
+        assert (f"Para {c}-{i} " in user) == (f"end {c}-{i}." in user)
+    assert not user.endswith(DOTS)
+
+
+def test_explainer_keeps_rank_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    results = [_headed(7, "S1", "First ranked made up."), _headed(3, "S1", "Second.")]
+    _fake_lesson(monkeypatch, results)
+    seen: list[list[dict[str, str]]] = []
+    answer("made up question", LEXICON, DB_PATH, _capture(seen))
+    user = seen[0][-1]["content"]
+    assert user.index("Made up heading 7") < user.index("Made up heading 3")
+    assert user.index("First ranked made up.") < user.index("Second.")
+
+
+def test_long_question_leaves_less_room_for_notes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    results = [_headed(7, "S1", _long_body(7, 4)), _headed(3, "S1", _long_body(3, 4))]
+    _fake_lesson(monkeypatch, results)
+    short: list[list[dict[str, str]]] = []
+    long: list[list[dict[str, str]]] = []
+    answer("made up question", LEXICON, DB_PATH, _capture(short))
+    answer("made up question " * 60, LEXICON, DB_PATH, _capture(long))
+    assert tutor._estimate_tokens(long[0]) <= tutor.PROMPT_TOKEN_BUDGET
+    short_paras = sum(
+        _para(c, i) in short[0][-1]["content"] for c in (7, 3) for i in range(4)
+    )
+    long_paras = sum(
+        _para(c, i) in long[0][-1]["content"] for c in (7, 3) for i in range(4)
+    )
+    assert long_paras < short_paras
+
+
+def test_explainer_skipped_when_top_paragraph_cannot_fit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    huge = "made up " * 2000  # one paragraph far over the budget
+    results = [_headed(1, "S1", huge)]
+    _fake_lesson(monkeypatch, results)
+
+    def explainer(messages: list[dict[str, str]]) -> str:
+        raise AssertionError("explainer must not get an over-budget prompt")
+
+    reply = answer("made up question", LEXICON, DB_PATH, explainer)
+    assert reply.kind == "lesson"
+    assert reply.text == "Made up heading 1\n" + " ".join(huge.split())
+
+
+def test_explainer_gets_whole_notes_when_they_fit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    results = [
+        _headed(1, "S1", "One made up.\n\nTwo made up."),
+        _headed(2, "S1", "Three."),
+    ]
+    _fake_lesson(monkeypatch, results)
+    seen: list[list[dict[str, str]]] = []
+    reply = answer("made up question", LEXICON, DB_PATH, _capture(seen))
+    shown = reply.text.split("\n\n" + tutor.EXPLAINER_HEADING)[0]
+    assert shown in seen[0][-1]["content"]
+
+
+def test_paragraphs_split_at_blank_lines() -> None:
+    text = "One  made\nup.\n \n\nTwo made up.\n\n\n"
+    assert tutor._paragraphs(text) == ["One made up.", "Two made up."]
+
+
+def test_context_size_matches_the_model_script() -> None:
+    script = Path(__file__).parents[1] / "scripts" / "llama_smoke_test.py"
+    assert f"n_ctx={tutor.N_CTX}" in script.read_text(encoding="utf-8")
+    assert tutor.PROMPT_TOKEN_BUDGET == tutor.N_CTX - tutor.ANSWER_TOKENS
 
 
 def test_heading_prefix_of_first_line_is_stripped(
@@ -355,7 +393,7 @@ def test_solve_reply_is_unchanged(monkeypatch: pytest.MonkeyPatch) -> None:
     assert reply.interpreted == "2x + 3 = 7"
     assert reply.text.startswith("I read your equation as: 2x + 3 = 7\n\n1. ")
     assert reply.text.endswith("\n\nAnswer: x = 2.")
-    assert ELLIPSIS not in reply.text
+    assert DOTS not in reply.text
 
 
 def test_refusal_reply_is_unchanged(monkeypatch: pytest.MonkeyPatch) -> None:
