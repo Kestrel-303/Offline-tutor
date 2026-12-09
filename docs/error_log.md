@@ -46,9 +46,9 @@ docs/collaboration.md, eval/run_router_eval.py and this file):
   ("never change labels after the first eval run") (REPORTED, Tomas), and Ezana's
   review (a doubt about a label is logged, not edited) (REPORTED); Ezana to settle
   which is authoritative.
-- Runner check: eval/run_router_eval.py, check_git() (line 67), aborts before
-  routing if `git status --short` is not empty (lines 69-73) or if
-  `git diff --quiet <freeze> HEAD -- src/` reports a change (lines 85-87)
+- Runner check: eval/run_router_eval.py, check_git(), aborts before
+  routing if `git status --short` is not empty or if
+  `git diff --quiet <freeze> HEAD -- src/` reports a change
   (CONFIRMED, read from the file).
 - Inequality check: a "<" or ">" sign (not the arrows "->" and "=>"), or a
   unicode inequality sign, is refused before the equation step (router.py,
@@ -224,9 +224,7 @@ five rows (REPORTED, computed).
   in_scope (Rule 7, wording per Ezana, REPORTED: labels are not changed after the
   first run; a doubt about a label is logged, not edited). Tomas checked the
   book on 2026-12-02: the sign change is shown in worked examples; the
-  explanation is implied, not stated (REPORTED, Tomas). Label stays in_scope:
-  the tutor must answer questions on section 3.1 topics (Tomas's scope
-  judgement, REPORTED), and the label was set before the run. Relabelling n23
+  explanation is implied, not stated (REPORTED, Tomas). Relabelling n23
   would turn 47/50 into 48/50; not done, because collaboration.md says never to
   change a label to rescue a result.
 - n26: refused by the anchor rule (REPORTED). The one unmatched stem is 4 letters
