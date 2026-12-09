@@ -298,6 +298,7 @@ Ezana's 4 defaults of 2026-12-07, Decided by Ezana (REPORTED, Ezana, side chat, 
 - D16: the heading is also removed when it is a prefix of the whitespace-collapsed text. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
 - D17: a period after `Step <number>` (or after a number that is the very first token) is not a sentence end. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
 - D3: tests use invented strings only. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- D4: not used.
 
 Known limits:
 - D8: example chunks (heading like `<context> > Example N`) still show their own label twice. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
@@ -306,7 +307,7 @@ Known limits:
 - D16 would partly strip a longer first-line title that merely starts with the heading.
 - The two chunks are in best-first order, not lesson order.
 - D20: Ezana withdrew his note that a rank-versus-id test was needed, because rank order is already tested in tests/test_tutor_trim.py with ids 7, 3, 5 (REPORTED, Ezana; message date not recorded). Remaining OPTIONAL follow-ups, all small: revert the rename of the test in tests/test_tutor.py (its name now overclaims) or add a comment; add a docstring sentence on the title-prefix limit (D16). Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
-- D22 (open, nothing decided; see 14.12): in Tomas's hand check of 2026-12-08 (REPORTED) a lesson reply stopped after Step 1 of a numbered procedure because of the 600-character cap (D2), and the two chunks shown came from different headings of section 3.2 although D1 shows the second chunk only when its section matches.
+- D22 (resolved 2026-12-09, see 14.12 and section 15; history kept): in Tomas's hand check of 2026-12-08 (REPORTED) a lesson reply stopped after Step 1 of a numbered procedure because of the 600-character cap (D2), and the two chunks shown came from different headings of section 3.2 although D1 shows the second chunk only when its section matches.
 
 Review and merge status (2026-12-08):
 - Ezana approved all four commits: bccfd04, 7085ab4 and 62b3b53 (read as the combined diff) and a958be9. REPORTED (his messages of 2026-12-07 and 2026-12-08). He did not run the gates.
@@ -320,17 +321,17 @@ Review and merge status (2026-12-08):
 - D11: no model and no explain toggle yet (Task D). Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
 - D12: the screen is a title, one question box, a Submit button, an output with a label (Solved, Refused, From the lesson, Could not read), three example buttons with made-up strings, and a footer saying it is designed for offline use. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
 - D13: offline and privacy: analytics off, bound to 127.0.0.1, no share link, no upload components, and a system-fonts-only theme so no font is fetched. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
-- D14 and D18: pyright stays clean with and without gradio installed, through a file-level comment in scripts/tutor_gui.py only. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- D14 and D18: pyright stays clean with and without gradio installed, through a file-level comment in scripts/tutor_gui.py only. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule. Not yet verified without gradio installed (ESTIMATE); Ezana runs the gates on the merged main without gradio.
 - D15: the equation is shown once (the solved reply already starts with it). Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
 - D19: Gradio 6.33.0: the theme is passed to launch(), because Blocks(theme=) is deprecated. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
 - Gradio 6.33.0 and 45 packages were installed by hand. c18f6df appended 46 lines (45 packages plus one comment) to requirements-lock.txt; no existing line changed; no llama-cpp-python pin.
 - The pyproject.toml gui group (gradio==6.33.0) is in 4869601; the message of c18f6df wrongly says it contains it.
 - tomas/gui head 4869601 approved by Ezana, no required changes (REPORTED, Ezana, 2026-12-08).
 - Ezana checked on his machine (CONFIRMED by Ezana): 4 commits, 5 files, 317 insertions, 0 deletions; pyproject.toml adds only the gui group gradio==6.33.0; requirements-lock.txt gets 46 added lines (45 pins plus a dated comment), no deletions, no llama-cpp-python line, no package name twice; gradio is imported only in scripts/tutor_gui.py; tests/test_gui_core.py uses only invented strings. He did not run the GUI or the gates.
-- Merged to main as 7f22c78 on 2026-12-08 and pushed (CONFIRMED, Tomas's pasted terminal output: c7e51c9..7f22c78, HEAD equals origin/main).
+- tomas/gui was merged to main as 7f22c78 on 2026-12-08 after Ezana's review (REPORTED).
 - c7e51c9 was made on 2026-12-08 at 09:56 +0300 (CONFIRMED, Tomas's pasted output of git show -s --format=%ci c7e51c9).
 - origin/main is 7f22c78 (CONFIRMED, Tomas's pasted output of git ls-remote origin main, 2026-12-08).
-- Gates on the merged main (CONFIRMED, same paste): 584 passed, ruff check clean, ruff format 49 files, pyright 0 errors.
+- Gates on the merged main: 584 passed, ruff check clean, 49 files formatted, pyright 0 errors (REPORTED by Tomas, pasted in his side chat).
 - Hand check, REPORTED by Tomas on 2026-12-07 (no output pasted): the screen solved a one-variable equation, refused an off-topic question, showed a trimmed lesson for a lesson question, and the example buttons worked.
 - Hand check with Wi-Fi off (REPORTED, Tomas, 2026-12-08): the page loaded; an equation showed Solved; an off-topic question showed Refused; the footer was unchanged; no network lines in the terminal.
 
@@ -344,10 +345,10 @@ Ezana's three optional notes (2026-12-08):
 - Rule 7 wording (decided): docs/collaboration.md is authoritative; Ezana accepted Tomas's statement on 2026-12-03 (REPORTED, Ezana, 2026-12-08); the stricter older wording is a practice, not the rule.
 - Merging ezana/eval-50 and ezana/eval-fresh (answered): per the hub status of 2026-12-07, Ezana merges his original commits after Tomas reviews them, gates first (REPORTED, hub status 2026-12-07).
 - Planned for 2026-12-08: Task D (--explain), Task B (Termux package), Task E (write-up draft and demo script).
-- Reviews: tomas/gui is approved and merged (14.11). Ezana approved 5965080 of this decisions section on condition that his required changes are made (REPORTED, Ezana, 2026-12-08); they are in the follow-up commit, which he checks (stat and diff only).
+- Reviews pending: this decisions section (tomas/decisions-section-14) only. Ezana approved 5965080 of this decisions section on condition that his required changes are made (REPORTED, Ezana, 2026-12-08); they are in the follow-up commit, which he checks (stat and diff only).
 - Optional follow-ups from D20 (14.10): revert the test rename in tests/test_tutor.py or add a comment; add a docstring sentence on the title-prefix limit (D16).
 - D21 (14.11): replace the hard-coded set in test_every_reply_kind_has_a_label, together with Task D.
-- D22 (14.10): cause not yet known: the section field may be coarser than the heading, or the rule has a bug. A fix task is planned on branch tomas/trim-cap: first measure chunk lengths and the section values (numbers only, no text), then decide the cap, a step-list rule and a continuation line. Nothing is decided yet.
+- D22 (14.10): RESOLVED. tomas/trim-cap head 426bae5 was merged to main as 743c88d on 2026-12-09; gates on the merged result 579 passed, ruff clean, 49 files formatted, pyright 0 errors (REPORTED, Claude Code walkthrough). The decisions are in section 15. History, as recorded on 2026-12-08: cause not yet known: the section field may be coarser than the heading, or the rule has a bug. A fix task is planned on branch tomas/trim-cap: first measure chunk lengths and the section values (numbers only, no text), then decide the cap, a step-list rule and a continuation line. Nothing is decided yet.
 
 Ezana's open items (his words; REPORTED, Ezana, 2026-12-08):
 - ezana/quiz: quiz.py and tests; commits 6b67ed3 and 08f30f6; local only, not pushed as of the evening of 2026-12-07; gates 581 passed, ruff and pyright clean (CONFIRMED by Ezana).
@@ -357,3 +358,26 @@ Ezana's open items (his words; REPORTED, Ezana, 2026-12-08):
   - Tomas's one-line agreement on the exact signatures is still owed (REPORTED, hub status of 2026-12-08).
 - explain_check.py (only if time remains).
 - The real benchmark: ezana/model-benchmark d33662f; late since 2026-11-21 or 22; no numbers; cut candidate.
+
+## 15. 2026-12-09 decisions and facts
+Tags as in section 14 (Rule 10).
+
+Decisions (tomas/trim-cap, merged as 743c88d; see D22 in 14.12):
+- Shown lesson text is whole chunks, never cut; MAX_LESSON_CHUNKS stays 2. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- Explainer prompt budget: n_ctx 2048 (scripts/llama_smoke_test.py), 256 tokens reserved for the answer, prompt budget 1,792 tokens, estimated at 2 characters per token plus 8 tokens per chat message; the explainer copy is cut only between paragraphs. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- If the top heading plus first paragraph exceeds the budget, the explainer is skipped and the student still sees the full text. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- Shown text still collapses whitespace; restoring paragraph breaks is folded into the explanation work (Ezana agreed in the hub 2026-12-09). Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+- tutor.py still uses its own stand-in _build_prompt, not build_explain_prompt; wiring them is part of the explanation work. Decided under Tomas's standing delegation of 2026-12-07 (made with Claude Code); Tomas may overrule.
+
+Benchmark run by Ezana on 2026-12-09, raw output pasted in the hub (CONFIRMED):
+- Qwen2.5-1.5B Q4_K_M, 4 threads (CONFIRMED).
+- 495 prompt tokens: first word 7.6 s median, 12.6 tokens/s, peak 1799 MB (CONFIRMED).
+- 979 prompt tokens: first word 15.2 s, 12.4 tokens/s, peak 1807 MB (CONFIRMED).
+- The 1,800-token target was not reachable (4 chunks gave 979 tokens), so the worst case is not measured (CONFIRMED).
+- Outputs were identical across runs (CONFIRMED).
+- Run 1 stopped at the 150-token test limit (CONFIRMED).
+
+Model licence:
+- Qwen2.5-1.5B-Instruct is Apache-2.0 (model card, checked 2026-12-09, CONFIRMED).
+- The download source of our .gguf file is NOT recorded (open item).
+- Qwen2.5-3B-Instruct uses the qwen-research licence; not used, terms not read (REPORTED).
