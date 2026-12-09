@@ -6,6 +6,12 @@ Project: offline-tutor, an offline AI math tutor for Ethiopian Grade 9 students,
 
 Each of us must be able to say honestly what he built. The ownership below exists to make that possible and to prevent edit conflicts. This file was committed once directly on main with both of us agreeing; after that, nobody pushes straight to main.
 
+## Project background (stated by Tomas and Ezana, REPORTED, not documented in this repo)
+- The idea is about 8 to 10 months old.
+- Early work was lost when a PC was stolen.
+- The project restarted on GitHub.
+- This repository holds the record from the restart only.
+
 ## Ownership (the only source of truth)
 
 Tomas owns:
@@ -45,6 +51,15 @@ Changing a signature needs a written proposal and the other person's agreement.
 - Every prompt forbids: uv sync, uv run, uv lock; ollama or model runs inside Claude Code; installs; pushing (the person pushes after checking); edits to protected files; staging with add-all (stage files by name); printing or quoting textbook text. Non-ASCII characters are written as \u escapes. On any failure, stop and say what ran and what was seen.
 - Every prompt ends with a "WALKTHROUGH FOR CLAUDE CHAT (by <owner>)": commands and key output, what failed, files changed, what was not tested, what was uncertain.
 - Timing and model runs are done by hand by the owner on his own machine with other apps closed, and the report includes that machine's CPU, RAM and available RAM.
+
+## Rule 11: Standing delegation v2 (2026-12-08, Tomas and Ezana, CONFIRMED in the hub)
+- Claude Code makes technical decisions and records them in decisions.md ending with: "Decided under <owner>'s standing delegation (made with Claude Code); <owner> may overrule."
+- Claude Code may fetch, switch, commit and push its owner's branches, and run the gates. This replaces "pushing" in the forbidden list above for the owner's own branches only.
+- Claude Code merges to main only after the reviewer's yes.
+- A contributions-log row may be committed directly to main by the owner's Claude Code right after a merge, because the row has to name the merge commit. No other direct commits to main.
+- Unchanged: Rule 7 (Evaluation integrity), no model runs, no installs, and the frozen router.
+- Claims about results, personal data and anything published go to a human.
+- A reviewer's yes given to Claude Code in a session is logged as: "<reviewer>, yes given to Claude Code; what he read not stated (REPORTED)". Nobody is written down as having reviewed a diff unless the owner says so.
 
 ## Evaluation integrity
 - eval/dev_questions.json is locked. Never edit it. New questions go in new files with new ids.
