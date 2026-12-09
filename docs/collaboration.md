@@ -56,6 +56,7 @@ Changing a signature needs a written proposal and the other person's agreement.
 - Claude Code makes technical decisions and records them in decisions.md ending with: "Decided under <owner>'s standing delegation (made with Claude Code); <owner> may overrule."
 - Claude Code may fetch, switch, commit and push its owner's branches, and run the gates. This replaces "pushing" in the forbidden list above for the owner's own branches only.
 - Claude Code merges to main only after the reviewer's yes.
+- A contributions-log row may be committed directly to main by the owner's Claude Code right after a merge, because the row has to name the merge commit. No other direct commits to main.
 - Unchanged: Rule 7 (Evaluation integrity), no model runs, no installs, and the frozen router.
 - Claims about results, personal data and anything published go to a human.
 - A reviewer's yes given to Claude Code in a session is logged as: "<reviewer>, yes given to Claude Code; what he read not stated (REPORTED)". Nobody is written down as having reviewed a diff unless the owner says so.
