@@ -93,3 +93,8 @@ Add one row after each finished task. Leave "Reviewed by" blank until the review
 | 2026-12-09 | Merge tomas/error-log: error log tidy | Tomas with Claude Code | Ezana, yes typed in the hub 2026-12-09, what he read not stated (REPORTED) | ac66b0f |
 | 2026-12-09 | Merge tomas/delegation-v2: Rule 11 contributions-log sentence | Tomas with Claude Code | Ezana, yes typed in the hub 2026-12-09, what he read not stated (REPORTED) | 5ff34a4 |
 | 2026-12-09 | Merge tomas/decisions-section-14: section 14 update | Tomas with Claude Code | Ezana, yes typed in the hub 2026-12-09, what he read not stated (REPORTED) | ffa5a6b |
+| 2026-12-10 | Merge ezana/eval-50: 50-question eval set | Ezana with Claude Code | Tomas, yes typed in the hub 2026-12-09, what he read not stated (REPORTED) | 7b28c7a |
+| 2026-12-10 | Merge ezana/eval-fresh: fresh 25-question eval set | Ezana with Claude Code | Tomas, yes typed in the hub 2026-12-09, what he read not stated (REPORTED) | d3c8cb2 |
+| 2026-12-10 | Merge ezana/quiz: quiz generator with SymPy-verified templates | Ezana with Claude Code | Tomas, yes typed in the hub 2026-12-09, what he read not stated (REPORTED) | a131097 |
+| 2026-12-10 | Merge ezana/progress: per-skill attempt counters in SQLite | Ezana with Claude Code | Tomas, yes typed in the hub 2026-12-09, based on the Claude Code report; not stated that he read the diff (REPORTED) | 1c315ee |
+| 2026-12-10 | Merge ezana/model-benchmark: real-prompt benchmark harness and laptop results | Ezana with Claude Code | Tomas, yes typed in the hub 2026-12-09, what he read not stated (REPORTED) | 2af768e |
