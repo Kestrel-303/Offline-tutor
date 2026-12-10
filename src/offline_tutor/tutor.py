@@ -6,12 +6,14 @@ math in a reply comes from the equation engine; an optional explainer (a
 language model, later) only adds words after the verified steps.
 
 No language model is imported here. The explainer is passed in by the caller.
+answer() returns one finished reply; answer_stream() yields the same reply as
+a streaming explainer's words arrive.
 """
 
 import re
 import sqlite3
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 
@@ -23,6 +25,8 @@ from offline_tutor.router import REFUSAL_MESSAGE, Lexicon, route
 ReplyKind = Literal["refusal", "solved", "lesson", "unreadable"]
 Message = dict[str, str]
 Explainer = Callable[[list[Message]], str]
+# Streaming form: yields the explanation in pieces (for example, a generator).
+StreamingExplainer = Callable[[list[Message]], Iterable[str]]
 
 UNREADABLE_MESSAGE = (
     "Sorry, I could not read that equation. "
@@ -222,13 +226,10 @@ def _with_words(text: str, words: str | None) -> str:
     return text if words is None else f"{text}\n\n{EXPLAINER_HEADING}\n{words}"
 
 
-def answer(
-    question: str,
-    lexicon: Lexicon,
-    db_path: Path,
-    explainer: Explainer | None = None,
-) -> TutorReply:
-    """Route the question, then refuse, solve or show lesson notes."""
+def _plan(
+    question: str, lexicon: Lexicon, db_path: Path
+) -> tuple[TutorReply, list[Message] | None]:
+    """The reply without explainer words, and the prompt for it (None: no call)."""
     decision = route(question, lexicon)
     reason = decision.reason
 
@@ -236,28 +237,66 @@ def answer(
         try:
             solution = solve_linear(question)
         except Exception:
-            return TutorReply("unreadable", UNREADABLE_MESSAGE, reason, None)
+            return TutorReply("unreadable", UNREADABLE_MESSAGE, reason, None), None
         text = _format_solution(solution)
         if text is None:
-            return TutorReply("unreadable", UNREADABLE_MESSAGE, reason, None)
-        words = _explain(explainer, build_explain_prompt(question, solution, []))
-        return TutorReply(
-            "solved", _with_words(text, words), reason, solution.interpreted
-        )
+            return TutorReply("unreadable", UNREADABLE_MESSAGE, reason, None), None
+        reply = TutorReply("solved", text, reason, solution.interpreted)
+        return reply, build_explain_prompt(question, solution, [])
 
     if decision.route == "explain_lesson":
         results = _select_chunks(_retrieve(question, db_path))
         if not results:
-            return TutorReply("lesson", NOT_FOUND_MESSAGE, reason, None)
+            return TutorReply("lesson", NOT_FOUND_MESSAGE, reason, None), None
         # Each chunk is shown whole; only the explainer's copy may be cut.
         bodies = [_paragraphs(_strip_heading(r.text, r.heading)) for r in results]
         notes = "\n\n".join(
             _block(r.heading, paras) for r, paras in zip(results, bodies, strict=True)
         )
         chunks = _fit_chunks(question, results, bodies)
-        words = (
-            _explain(explainer, _lesson_prompt(question, chunks)) if chunks else None
-        )
-        return TutorReply("lesson", _with_words(notes, words), reason, None)
+        reply = TutorReply("lesson", notes, reason, None)
+        return reply, _lesson_prompt(question, chunks) if chunks else None
 
-    return TutorReply("refusal", REFUSAL_MESSAGE, reason, None)
+    return TutorReply("refusal", REFUSAL_MESSAGE, reason, None), None
+
+
+def answer(
+    question: str,
+    lexicon: Lexicon,
+    db_path: Path,
+    explainer: Explainer | None = None,
+) -> TutorReply:
+    """Route the question, then refuse, solve or show lesson notes."""
+    reply, prompt = _plan(question, lexicon, db_path)
+    words = None if prompt is None else _explain(explainer, prompt)
+    return replace(reply, text=_with_words(reply.text, words))
+
+
+def answer_stream(
+    question: str,
+    lexicon: Lexicon,
+    db_path: Path,
+    explainer: StreamingExplainer | None = None,
+) -> Iterator[TutorReply]:
+    """Like answer(), but yields the reply as the explainer's words arrive.
+
+    The first reply has no words, so the steps or lesson notes show at once.
+    Each later reply holds the whole text so far, not just the new piece. If
+    the explainer fails or sends a non-string piece, the last reply drops the
+    words, as answer() would.
+    """
+    reply, prompt = _plan(question, lexicon, db_path)
+    yield reply
+    if prompt is None or explainer is None:
+        return
+    words = ""
+    try:
+        for piece in explainer(prompt):
+            if not isinstance(piece, str):
+                raise TypeError("explainer piece is not a string")
+            words += piece
+            if piece.strip():
+                yield replace(reply, text=_with_words(reply.text, words.strip()))
+    except Exception:
+        if words.strip():
+            yield reply
