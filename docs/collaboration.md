@@ -90,3 +90,6 @@ Add one row after each finished task. Leave "Reviewed by" blank until the review
 | Date | What | Written by | Reviewed by | Commit |
 |---|---|---|---|---|
 | 2026-12-09 | Lesson route: chunks shown whole (no 600-character cut, no "..."); explainer copy cut only at paragraphs to fit a 1,792-token prompt budget | Tomas (with Claude Code) | Ezana (REVIEW YES given in chat 2026-12-09; review of the diff itself not recorded) | 743c88d |
+| 2026-12-09 | Merge tomas/error-log: error log tidy | Tomas with Claude Code | Ezana, yes typed in the hub 2026-12-09, what he read not stated (REPORTED) | ac66b0f |
+| 2026-12-09 | Merge tomas/delegation-v2: Rule 11 contributions-log sentence | Tomas with Claude Code | Ezana, yes typed in the hub 2026-12-09, what he read not stated (REPORTED) | 5ff34a4 |
+| 2026-12-09 | Merge tomas/decisions-section-14: section 14 update | Tomas with Claude Code | Ezana, yes typed in the hub 2026-12-09, what he read not stated (REPORTED) | ffa5a6b |
