@@ -10,11 +10,12 @@ import pytest
 import offline_tutor.tutor as tutor
 from offline_tutor.lesson_db import SearchResult
 from offline_tutor.router import REFUSAL_MESSAGE, Lexicon, RouteDecision
-from offline_tutor.tutor import Explainer, answer
+from offline_tutor.tutor import Explainer, answer, answer_stream
 
 LEXICON = Lexicon(frozenset(), frozenset())
 DB_PATH = Path("unused.db")
 DOTS = "..."
+ESTIMATE = tutor.estimate_tokens
 
 
 def _result(chunk_id: int, section: str, text: str) -> SearchResult:
@@ -71,7 +72,7 @@ def test_second_chunk_from_other_section_is_dropped(
 def test_explainer_sees_only_shown_chunks(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    long_text = "Made up words go here. " * 60
+    long_text = "Made up words go here. " * WORD_REPEATS
     results = [_result(1, "S1", long_text), _result(2, "S2", "Hidden made up.")]
     _fake_lesson(monkeypatch, results)
     seen: list[str] = []
@@ -180,10 +181,17 @@ def test_long_body_is_shown_whole(
     assert text == "Made up heading 1\n" + body
 
 
+# Paragraph size follows the budget, so four paragraphs fit and eight do not
+# (about 115 characters each at a 500-token budget and 2 characters a token).
+WORD_REPEATS = tutor.PROMPT_TOKEN_BUDGET * tutor.CHARS_PER_TOKEN // 140
+
+
 def _long_body(chunk_id: int, n_paras: int) -> str:
-    """Made-up paragraphs of about 500 characters, split by blank lines."""
+    """Made-up paragraphs sized from the budget, split by blank lines."""
     return "\n\n".join(
-        f"Para {chunk_id}-{i} " + "made up words " * 34 + f"end {chunk_id}-{i}."
+        f"Para {chunk_id}-{i} "
+        + "made up words " * WORD_REPEATS
+        + f"end {chunk_id}-{i}."
         for i in range(n_paras)
     )
 
@@ -215,14 +223,14 @@ def test_shown_text_is_never_cut(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_explainer_text_fits_budget_and_cuts_at_paragraphs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Two chunks of four ~500-character paragraphs are over the budget.
+    # Two chunks of four budget-sized paragraphs are over the budget.
     results = [_headed(7, "S1", _long_body(7, 4)), _headed(3, "S1", _long_body(3, 4))]
     _fake_lesson(monkeypatch, results)
     seen: list[list[dict[str, str]]] = []
     answer("made up question", LEXICON, DB_PATH, _capture(seen))
     assert len(seen) == 1
     messages = seen[0]
-    assert tutor._estimate_tokens(messages) <= tutor.PROMPT_TOKEN_BUDGET
+    assert tutor._prompt_tokens(messages, ESTIMATE) <= tutor.PROMPT_TOKEN_BUDGET
     total_chars = sum(len(m["content"]) for m in messages)
     assert total_chars <= tutor.PROMPT_TOKEN_BUDGET * tutor.CHARS_PER_TOKEN
     user = messages[-1]["content"]
@@ -256,8 +264,9 @@ def test_long_question_leaves_less_room_for_notes(
     short: list[list[dict[str, str]]] = []
     long: list[list[dict[str, str]]] = []
     answer("made up question", LEXICON, DB_PATH, _capture(short))
-    answer("made up question " * 60, LEXICON, DB_PATH, _capture(long))
-    assert tutor._estimate_tokens(long[0]) <= tutor.PROMPT_TOKEN_BUDGET
+    long_question = "made up question " * WORD_REPEATS
+    answer(long_question, LEXICON, DB_PATH, _capture(long))
+    assert tutor._prompt_tokens(long[0], ESTIMATE) <= tutor.PROMPT_TOKEN_BUDGET
     short_paras = sum(
         _para(c, i) in short[0][-1]["content"] for c in (7, 3) for i in range(4)
     )
@@ -301,10 +310,120 @@ def test_paragraphs_split_at_blank_lines() -> None:
     assert tutor._paragraphs(text) == ["One made up.", "Two made up."]
 
 
-def test_context_size_matches_the_model_script() -> None:
-    script = Path(__file__).parents[1] / "scripts" / "llama_smoke_test.py"
-    assert f"n_ctx={tutor.N_CTX}" in script.read_text(encoding="utf-8")
-    assert tutor.PROMPT_TOKEN_BUDGET == tutor.N_CTX - tutor.ANSWER_TOKENS
+def test_prompt_budget_and_answer_fit_in_context() -> None:
+    assert tutor.PROMPT_TOKEN_BUDGET > 0
+    assert tutor.ANSWER_TOKENS > 0
+    assert tutor.PROMPT_TOKEN_BUDGET + tutor.ANSWER_TOKENS <= tutor.N_CTX
+
+
+@pytest.mark.parametrize(
+    ("text", "tokens"), [("", 0), ("a", 1), ("ab", 1), ("abc", 2), ("x" * 10, 5)]
+)
+def test_default_counter_is_two_characters_a_token(text: str, tokens: int) -> None:
+    assert tutor.CHARS_PER_TOKEN == 2
+    assert tutor.estimate_tokens(text) == tokens
+
+
+def test_prompt_tokens_adds_overhead_per_message() -> None:
+    messages = [{"role": "system", "content": "abcd"}, {"role": "user", "content": ""}]
+    expected = 4 + 0 + 2 * tutor.MESSAGE_OVERHEAD_TOKENS
+    assert tutor._prompt_tokens(messages, len) == expected
+
+
+def _two_long_chunks(monkeypatch: pytest.MonkeyPatch) -> None:
+    results = [_headed(7, "S1", _long_body(7, 4)), _headed(3, "S1", _long_body(3, 4))]
+    _fake_lesson(monkeypatch, results)
+
+
+def _sent_paras(user: str) -> int:
+    return sum(_para(c, i) in user for c in (7, 3) for i in range(4))
+
+
+def test_fake_counter_is_used_for_fitting(monkeypatch: pytest.MonkeyPatch) -> None:
+    _two_long_chunks(monkeypatch)
+    counted: list[str] = []
+
+    def free(text: str) -> int:
+        counted.append(text)
+        return 0
+
+    seen: list[list[dict[str, str]]] = []
+    answer("made up question", LEXICON, DB_PATH, _capture(seen), count_tokens=free)
+    assert counted
+    # Nothing costs anything, so all eight paragraphs are sent.
+    assert _sent_paras(seen[0][-1]["content"]) == 8
+
+
+def test_cheaper_counter_sends_more_than_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _two_long_chunks(monkeypatch)
+    default: list[list[dict[str, str]]] = []
+    cheaper: list[list[dict[str, str]]] = []
+
+    def four_chars(text: str) -> int:
+        return -(-len(text) // 4)
+
+    answer("made up question", LEXICON, DB_PATH, _capture(default))
+    answer(
+        "made up question", LEXICON, DB_PATH, _capture(cheaper), count_tokens=four_chars
+    )
+    assert tutor._prompt_tokens(cheaper[0], four_chars) <= tutor.PROMPT_TOKEN_BUDGET
+    default_sent = _sent_paras(default[0][-1]["content"])
+    assert _sent_paras(cheaper[0][-1]["content"]) > default_sent
+
+
+def test_one_paragraph_over_budget_skips_explainer_at_estimate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A single paragraph a little over the budget (at 2 characters a token)
+    # gets no explanation, though its chunk is still shown whole.
+    over = tutor.PROMPT_TOKEN_BUDGET * tutor.CHARS_PER_TOKEN
+    body = ("made up " * over)[:over].strip()
+    _fake_lesson(monkeypatch, [_headed(1, "S1", body)])
+    seen: list[list[dict[str, str]]] = []
+    reply = answer("made up question", LEXICON, DB_PATH, _capture(seen))
+    assert seen == []
+    assert reply.text == "Made up heading 1\n" + body
+
+
+def test_costly_counter_skips_explainer(monkeypatch: pytest.MonkeyPatch) -> None:
+    _two_long_chunks(monkeypatch)
+    seen: list[list[dict[str, str]]] = []
+
+    def costly(text: str) -> int:
+        return tutor.PROMPT_TOKEN_BUDGET
+
+    reply = answer(
+        "made up question", LEXICON, DB_PATH, _capture(seen), count_tokens=costly
+    )
+    assert seen == []
+    assert reply.text.endswith("end 3-3.")
+
+
+def test_counter_does_not_change_shown_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    _two_long_chunks(monkeypatch)
+    plain = answer("made up question", LEXICON, DB_PATH)
+    counted = answer("made up question", LEXICON, DB_PATH, count_tokens=len)
+    assert plain == counted
+
+
+def test_stream_uses_the_same_counter(monkeypatch: pytest.MonkeyPatch) -> None:
+    _two_long_chunks(monkeypatch)
+    seen: list[list[dict[str, str]]] = []
+
+    def streamer(messages: list[dict[str, str]]) -> list[str]:
+        seen.append(messages)
+        return ["Made up words."]
+
+    def free(text: str) -> int:
+        return 0
+
+    stream = answer_stream(
+        "made up question", LEXICON, DB_PATH, streamer, count_tokens=free
+    )
+    list(stream)
+    assert _sent_paras(seen[0][-1]["content"]) == 8
 
 
 def test_heading_prefix_of_first_line_is_stripped(

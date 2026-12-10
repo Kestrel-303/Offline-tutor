@@ -39,18 +39,29 @@ EXPLAINER_HEADING = "In words:"
 # already keeps a chunk at most HARD_MAX = 1500 characters).
 MAX_LESSON_CHUNKS = 2
 
-# Explainer budget. The prompt sent to the model must leave room for the
-# answer inside the context window. N_CTX is the only context size in the
-# repo (scripts/llama_smoke_test.py); ANSWER_TOKENS covers that script's
-# max_tokens of 200 with some spare. Tokens are estimated, not counted:
-# CHARS_PER_TOKEN = 2 is deliberately low (English prose is about 4
-# characters per token, but Qwen2.5 makes every digit its own token), and
-# MESSAGE_OVERHEAD_TOKENS covers the chat-format markers around each message.
-N_CTX = 2048
-ANSWER_TOKENS = 256
-PROMPT_TOKEN_BUDGET = N_CTX - ANSWER_TOKENS
+# Explainer limits: the one place for the model's context size, its answer
+# limit and the prompt budget. The app that loads the model passes N_CTX as
+# n_ctx and ANSWER_TOKENS as max_tokens. The prompt budget plus the answer
+# limit must fit in N_CTX (tested).
+# ESTIMATE, not measured with these values: the laptop benchmark
+# (docs/model_benchmark.md, qwen-q4, n_ctx 2048) gave a first token in 7.6 s
+# at 495 prompt tokens and 12.6 tokens/s. The phone is not measured. The
+# budget stays near 500 tokens so the first token stays near that time; 512
+# answer tokens would take about 40 s at 12.6 tokens/s.
+# Ezana re-runs the benchmark with these values.
+N_CTX = 4096  # ESTIMATE
+ANSWER_TOKENS = 512  # ESTIMATE
+PROMPT_TOKEN_BUDGET = 500  # ESTIMATE
+
+# Default token counter. Tokens are estimated, not counted: CHARS_PER_TOKEN
+# = 2 is deliberately low (English prose is about 4 characters per token, but
+# Qwen2.5 makes every digit its own token). The app may pass the model's real
+# tokenizer as count_tokens instead. MESSAGE_OVERHEAD_TOKENS covers the
+# chat-format markers around each message either way.
 CHARS_PER_TOKEN = 2
 MESSAGE_OVERHEAD_TOKENS = 8
+
+TokenCounter = Callable[[str], int]
 
 
 @dataclass(frozen=True)
@@ -175,16 +186,21 @@ def _paragraphs(text: str) -> list[str]:
     return [p for p in paras if p]
 
 
-def _estimate_tokens(messages: list[Message]) -> int:
-    """A deliberately high token estimate for a prompt (see CHARS_PER_TOKEN)."""
-    return sum(
-        -(-len(m["content"]) // CHARS_PER_TOKEN) + MESSAGE_OVERHEAD_TOKENS
-        for m in messages
-    )
+def estimate_tokens(text: str) -> int:
+    """A deliberately high token estimate for text (see CHARS_PER_TOKEN)."""
+    return -(-len(text) // CHARS_PER_TOKEN)
+
+
+def _prompt_tokens(messages: list[Message], count_tokens: TokenCounter) -> int:
+    """Tokens in a prompt: each message's content plus its chat markers."""
+    return sum(count_tokens(m["content"]) + MESSAGE_OVERHEAD_TOKENS for m in messages)
 
 
 def _fit_chunks(
-    question: str, results: list[SearchResult], bodies: list[list[str]]
+    question: str,
+    results: list[SearchResult],
+    bodies: list[list[str]],
+    count_tokens: TokenCounter,
 ) -> list[PromptChunk]:
     """The lesson notes for the explainer, cut to fit PROMPT_TOKEN_BUDGET.
 
@@ -197,7 +213,7 @@ def _fit_chunks(
 
     def fits(extra: PromptChunk) -> bool:
         prompt = _lesson_prompt(question, [*chunks, extra])
-        return _estimate_tokens(prompt) <= PROMPT_TOKEN_BUDGET
+        return _prompt_tokens(prompt, count_tokens) <= PROMPT_TOKEN_BUDGET
 
     for r, paras in zip(results, bodies, strict=True):
         kept: list[str] = []
@@ -227,7 +243,7 @@ def _with_words(text: str, words: str | None) -> str:
 
 
 def _plan(
-    question: str, lexicon: Lexicon, db_path: Path
+    question: str, lexicon: Lexicon, db_path: Path, count_tokens: TokenCounter
 ) -> tuple[TutorReply, list[Message] | None]:
     """The reply without explainer words, and the prompt for it (None: no call)."""
     decision = route(question, lexicon)
@@ -253,7 +269,7 @@ def _plan(
         notes = "\n\n".join(
             _block(r.heading, paras) for r, paras in zip(results, bodies, strict=True)
         )
-        chunks = _fit_chunks(question, results, bodies)
+        chunks = _fit_chunks(question, results, bodies, count_tokens)
         reply = TutorReply("lesson", notes, reason, None)
         return reply, _lesson_prompt(question, chunks) if chunks else None
 
@@ -265,9 +281,15 @@ def answer(
     lexicon: Lexicon,
     db_path: Path,
     explainer: Explainer | None = None,
+    *,
+    count_tokens: TokenCounter = estimate_tokens,
 ) -> TutorReply:
-    """Route the question, then refuse, solve or show lesson notes."""
-    reply, prompt = _plan(question, lexicon, db_path)
+    """Route the question, then refuse, solve or show lesson notes.
+
+    count_tokens measures the lesson-route prompt against PROMPT_TOKEN_BUDGET;
+    the default is the deliberately high estimate_tokens.
+    """
+    reply, prompt = _plan(question, lexicon, db_path, count_tokens)
     words = None if prompt is None else _explain(explainer, prompt)
     return replace(reply, text=_with_words(reply.text, words))
 
@@ -277,6 +299,8 @@ def answer_stream(
     lexicon: Lexicon,
     db_path: Path,
     explainer: StreamingExplainer | None = None,
+    *,
+    count_tokens: TokenCounter = estimate_tokens,
 ) -> Iterator[TutorReply]:
     """Like answer(), but yields the reply as the explainer's words arrive.
 
@@ -285,7 +309,7 @@ def answer_stream(
     the explainer fails or sends a non-string piece, the last reply drops the
     words, as answer() would.
     """
-    reply, prompt = _plan(question, lexicon, db_path)
+    reply, prompt = _plan(question, lexicon, db_path, count_tokens)
     yield reply
     if prompt is None or explainer is None:
         return
