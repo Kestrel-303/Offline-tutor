@@ -13,9 +13,10 @@ import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Literal
 
 from offline_tutor.equations import Solution, solve_linear
+from offline_tutor.explain_prompt import PromptChunk, build_explain_prompt
 from offline_tutor.lesson_db import SearchResult, search
 from offline_tutor.router import REFUSAL_MESSAGE, Lexicon, route
 
@@ -56,21 +57,11 @@ class TutorReply:
     interpreted: str | None
 
 
-# Stand-in until Ezana's explain_prompt.py is merged: Chunk and _build_prompt
-# are then replaced by an import from offline_tutor.explain_prompt.
-class Chunk(TypedDict):
-    id: int
-    kind: str
-    text: str
-
-
-def _build_prompt(
-    question: str, solution: Solution | None, chunks: list[Chunk]
-) -> list[Message]:
+# Lesson-route prompt. NOT covered by the fixed interface: build_explain_prompt
+# needs a verified Solution, and a lesson question has none. This local prompt
+# stays until Ezana agrees a lesson-route prompt function (proposal pending).
+def _lesson_prompt(question: str, chunks: list[PromptChunk]) -> list[Message]:
     parts = [f"Question: {question}"]
-    if solution is not None:
-        parts.append(f"Equation: {solution.interpreted}")
-        parts.append("Verified steps:\n" + "\n".join(solution.steps))
     if chunks:
         parts.append("Lesson notes:\n" + "\n\n".join(c["text"] for c in chunks))
     return [
@@ -186,7 +177,7 @@ def _estimate_tokens(messages: list[Message]) -> int:
 
 def _fit_chunks(
     question: str, results: list[SearchResult], bodies: list[list[str]]
-) -> list[Chunk]:
+) -> list[PromptChunk]:
     """The lesson notes for the explainer, cut to fit PROMPT_TOKEN_BUDGET.
 
     Paragraphs are added in rank order (all of the top chunk, then the next
@@ -194,10 +185,10 @@ def _fit_chunks(
     are only ever between paragraphs. If not even the top heading and its
     first paragraph fit, the list is empty.
     """
-    chunks: list[Chunk] = []
+    chunks: list[PromptChunk] = []
 
-    def fits(extra: Chunk) -> bool:
-        prompt = _build_prompt(question, None, [*chunks, extra])
+    def fits(extra: PromptChunk) -> bool:
+        prompt = _lesson_prompt(question, [*chunks, extra])
         return _estimate_tokens(prompt) <= PROMPT_TOKEN_BUDGET
 
     for r, paras in zip(results, bodies, strict=True):
@@ -214,8 +205,8 @@ def _fit_chunks(
     return chunks
 
 
-def _chunk(r: SearchResult, paras: list[str]) -> Chunk:
-    # Chunk has no heading field, so the explainer gets it in the text.
+def _chunk(r: SearchResult, paras: list[str]) -> PromptChunk:
+    # PromptChunk has no heading field, so the explainer gets it in the text.
     return {
         "id": r.chunk_id,
         "kind": r.kind,
@@ -245,7 +236,7 @@ def answer(
         text = _format_solution(solution)
         if text is None:
             return TutorReply("unreadable", UNREADABLE_MESSAGE, reason, None)
-        words = _explain(explainer, _build_prompt(question, solution, []))
+        words = _explain(explainer, build_explain_prompt(question, solution, []))
         return TutorReply(
             "solved", _with_words(text, words), reason, solution.interpreted
         )
@@ -262,9 +253,7 @@ def answer(
         )
         chunks = _fit_chunks(question, results, bodies)
         words = (
-            _explain(explainer, _build_prompt(question, None, chunks))
-            if chunks
-            else None
+            _explain(explainer, _lesson_prompt(question, chunks)) if chunks else None
         )
         return TutorReply("lesson", _with_words(notes, words), reason, None)
 

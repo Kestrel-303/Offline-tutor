@@ -12,7 +12,8 @@ import pytest
 
 import offline_tutor.tutor as tutor
 from offline_tutor.chunk import Chunk
-from offline_tutor.equations import InvalidInputError
+from offline_tutor.equations import InvalidInputError, solve_linear
+from offline_tutor.explain_prompt import PromptChunk, build_explain_prompt
 from offline_tutor.lesson_db import create_db, insert_chunks
 from offline_tutor.router import REFUSAL_MESSAGE, Lexicon, build_lexicon
 from offline_tutor.tutor import TutorReply, answer
@@ -200,12 +201,26 @@ def test_reply_is_frozen(lexicon: Lexicon, db_path: Path) -> None:
         reply.text = "changed"  # type: ignore[misc]
 
 
-def test_build_prompt_returns_role_content_dicts() -> None:
-    chunks: list[tutor.Chunk] = [{"id": 1, "kind": "explanation", "text": "Made up."}]
-    messages = tutor._build_prompt("made up question", None, chunks)
+def test_lesson_prompt_returns_role_content_dicts() -> None:
+    chunks: list[PromptChunk] = [{"id": 1, "kind": "explanation", "text": "Made up."}]
+    messages = tutor._lesson_prompt("made up question", chunks)
     assert messages
     assert all(set(m) == {"role", "content"} for m in messages)
     assert "Made up." in messages[-1]["content"]
+
+
+def test_solve_route_sends_build_explain_prompt(
+    lexicon: Lexicon, db_path: Path
+) -> None:
+    seen: list[list[dict[str, str]]] = []
+
+    def explainer(messages: list[dict[str, str]]) -> str:
+        seen.append(messages)
+        return "Made up explanation."
+
+    answer("2x + 3 = 7", lexicon, db_path, explainer)
+    expected = build_explain_prompt("2x + 3 = 7", solve_linear("2x + 3 = 7"), [])
+    assert seen == [expected]
 
 
 def test_core_has_no_print_and_no_model_imports() -> None:
