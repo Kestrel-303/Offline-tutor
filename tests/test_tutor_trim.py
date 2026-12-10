@@ -88,10 +88,45 @@ def test_explainer_sees_only_shown_chunks(
 
 
 def test_whitespace_is_collapsed(monkeypatch: pytest.MonkeyPatch) -> None:
-    results = [_result(1, "S1", "  Made\n\nup \t note\r\n  with   gaps.  ")]
+    # Inside a paragraph, spaces, tabs and single line breaks become one space.
+    results = [_result(1, "S1", "  Made \t up\r\n  note  with\ngaps.  ")]
     _fake_lesson(monkeypatch, results)
     text = answer("made up question", LEXICON, DB_PATH).text
     assert text == "Made up heading 1\nMade up note with gaps."
+
+
+def test_paragraph_breaks_are_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    body = "First made  up\npara.\n\nSecond made up para.\n \n\n\nThird \t one."
+    results = [_headed(1, "S1", body)]
+    _fake_lesson(monkeypatch, results)
+    text = answer("made up question", LEXICON, DB_PATH).text
+    assert text == (
+        "Made up heading 1\nFirst made up para.\n\nSecond made up para.\n\nThird one."
+    )
+
+
+def test_paragraph_breaks_kept_when_heading_on_same_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    results = [_result(1, "S1", "Made up heading 1 First para.\n\nSecond para.")]
+    _fake_lesson(monkeypatch, results)
+    text = answer("made up question", LEXICON, DB_PATH).text
+    assert text == "Made up heading 1\nFirst para.\n\nSecond para."
+
+
+def test_explainer_copy_keeps_paragraph_breaks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    results = [_headed(1, "S1", "One made up.\n\nTwo made up.")]
+    _fake_lesson(monkeypatch, results)
+    seen: list[list[dict[str, str]]] = []
+    answer("made up question", LEXICON, DB_PATH, _capture(seen))
+    assert "Made up heading 1\nOne made up.\n\nTwo made up." in seen[0][-1]["content"]
+
+
+def test_strip_heading_keeps_body_line_breaks() -> None:
+    text = "Made up\theading 1  First.\n\nSecond."
+    assert tutor._strip_heading(text, "Made up heading 1") == "First.\n\nSecond."
 
 
 def _headed(chunk_id: int, section: str, body: str) -> SearchResult:

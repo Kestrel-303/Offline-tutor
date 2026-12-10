@@ -137,7 +137,7 @@ def _select_chunks(results: list[SearchResult]) -> list[SearchResult]:
 
 
 def _strip_heading(text: str, heading: str) -> str:
-    """Drop the heading from the start of text (whitespace collapsed).
+    """Drop the heading from the start of text, matching it word by word.
 
     Every chunk text begins with its own heading, either as its own first
     line or followed by the body on the same line; the reply prints the
@@ -145,24 +145,28 @@ def _strip_heading(text: str, heading: str) -> str:
     runs on into the same word (no space after it) is not removed.
     """
     first, _, rest = text.partition("\n")
-    collapsed_heading = " ".join(heading.split())
-    if " ".join(first.split()) == collapsed_heading:
+    words = heading.split()
+    if " ".join(first.split()) == " ".join(words):
         return rest
-    collapsed = " ".join(text.split())
-    if collapsed_heading and collapsed.startswith(collapsed_heading):
-        after = collapsed[len(collapsed_heading) :]
-        if not after or after.startswith(" "):
-            return after[1:]
+    if words:
+        # Match the heading word by word so the body keeps its line breaks.
+        pattern = r"\s*" + r"\s+".join(map(re.escape, words)) + r"(?=\s|$)"
+        match = re.match(pattern, text)
+        if match:
+            return text[match.end() :].lstrip()
     return text
 
 
-def _block(heading: str, body: str) -> str:
-    """The heading line, then the body on the next line if there is one."""
-    return f"{heading}\n{body}" if body else heading
+def _block(heading: str, paras: list[str]) -> str:
+    """The heading line, then the paragraphs with one blank line between."""
+    return "\n".join([heading, "\n\n".join(paras)]) if paras else heading
 
 
 def _paragraphs(text: str) -> list[str]:
-    """Paragraphs split at blank lines, each with whitespace collapsed."""
+    """Paragraphs split at blank lines, each with whitespace collapsed.
+
+    Inside a paragraph, line breaks and runs of spaces become one space.
+    """
     paras = (" ".join(p.split()) for p in re.split(r"\n\s*\n", text))
     return [p for p in paras if p]
 
@@ -210,7 +214,7 @@ def _chunk(r: SearchResult, paras: list[str]) -> PromptChunk:
     return {
         "id": r.chunk_id,
         "kind": r.kind,
-        "text": _block(r.heading, " ".join(paras)),
+        "text": _block(r.heading, paras),
     }
 
 
@@ -248,8 +252,7 @@ def answer(
         # Each chunk is shown whole; only the explainer's copy may be cut.
         bodies = [_paragraphs(_strip_heading(r.text, r.heading)) for r in results]
         notes = "\n\n".join(
-            _block(r.heading, " ".join(paras))
-            for r, paras in zip(results, bodies, strict=True)
+            _block(r.heading, paras) for r, paras in zip(results, bodies, strict=True)
         )
         chunks = _fit_chunks(question, results, bodies)
         words = (
