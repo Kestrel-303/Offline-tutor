@@ -330,7 +330,7 @@ Review and merge status (2026-12-08):
 - Ezana checked on his machine (CONFIRMED by Ezana): 4 commits, 5 files, 317 insertions, 0 deletions; pyproject.toml adds only the gui group gradio==6.33.0; requirements-lock.txt gets 46 added lines (45 pins plus a dated comment), no deletions, no llama-cpp-python line, no package name twice; gradio is imported only in scripts/tutor_gui.py; tests/test_gui_core.py uses only invented strings. He did not run the GUI or the gates.
 - tomas/gui was merged to main as 7f22c78 on 2026-12-08 after Ezana's review (REPORTED).
 - c7e51c9 was made on 2026-12-08 at 09:56 +0300 (CONFIRMED, Tomas's pasted output of git show -s --format=%ci c7e51c9).
-- origin/main was 7f22c78 (CONFIRMED, Tomas's pasted output of git ls-remote origin main, 2026-12-08); since then main moved to 743c88d (trim-cap merge) and 5fb3e69 (contributions-log row); origin/main is 5fb3e69 (CONFIRMED, Tomas's pasted output of git ls-remote origin refs/heads/main, 2026-12-09).
+- origin/main was 7f22c78 (CONFIRMED, Tomas's pasted output of git ls-remote origin main, 2026-12-08); since then main moved to 743c88d (trim-cap merge) and 5fb3e69 (contributions-log row); origin/main was 5fb3e69 on 2026-12-09 (CONFIRMED, Tomas's pasted output of git ls-remote origin refs/heads/main, 2026-12-09; time of day not recorded). For the current state of main see section 16.
 - Gates on the merged main: 584 passed, ruff check clean, 49 files formatted, pyright 0 errors (REPORTED by Tomas, pasted in his side chat).
 - Hand check, REPORTED by Tomas on 2026-12-07 (no output pasted): the screen solved a one-variable equation, refused an off-topic question, showed a trimmed lesson for a lesson question, and the example buttons worked.
 - Hand check with Wi-Fi off (REPORTED, Tomas, 2026-12-08): the page loaded; an equation showed Solved; an off-topic question showed Refused; the footer was unchanged; no network lines in the terminal.
@@ -351,14 +351,14 @@ Ezana's three optional notes (2026-12-08):
 - D22 (14.10): RESOLVED. tomas/trim-cap head 426bae5 was merged to main as 743c88d on 2026-12-09; gates on the merged result 579 passed, ruff clean, 49 files formatted, pyright 0 errors (REPORTED, Claude Code walkthrough). The decisions are in section 15. History, as recorded on 2026-12-08: cause not yet known: the section field may be coarser than the heading, or the rule has a bug. A fix task is planned on branch tomas/trim-cap: first measure chunk lengths and the section values (numbers only, no text), then decide the cap, a step-list rule and a continuation line. Nothing is decided yet.
 
 Ezana's open items (his words; REPORTED, Ezana, 2026-12-08):
-- ezana/quiz: quiz.py and tests; commits 6b67ed3 and 08f30f6; pushed (origin/ezana/quiz exists, REPORTED, Claude Code review report 2026-12-09); gates 581 passed on f084aff is REPORTED, not CONFIRMED; merged with main 5fb3e69 in a throwaway branch: 628 passed, ruff clean, 51 files formatted, pyright 0 errors (REPORTED, Claude Code, 2026-12-09).
+- ezana/quiz: quiz.py and tests; commits 6b67ed3 and 08f30f6; pushed (origin/ezana/quiz exists, REPORTED, Claude Code review report 2026-12-09); gates 581 passed on f084aff is REPORTED, not CONFIRMED; merged with main 5fb3e69 in a throwaway branch: 628 passed, ruff clean, 51 files formatted, pyright 0 errors (REPORTED, Claude Code, 2026-12-09). Tomas's yes was typed in the hub on 2026-12-09 at 14:33 and 14:42, based on Claude Code review reports (REPORTED); ezana/quiz is on main as of e0e6516 (CONFIRMED).
 - progress.py.
   - data/progress.db is gitignored, by .gitignore line 20, the pattern *.db (CONFIRMED, Tomas's pasted output of git check-ignore -v data/progress.db, 2026-12-08).
   - The interface (agreed 2026-12-07, REPORTED, hub status of 2026-12-08): progress.py with SkillProgress, record_attempt, get_progress, weak_topic, reset_progress.
   - Tomas reported sending his AGREED line on 2026-12-08 (REPORTED, hub); its text is not recorded here.
-  - ezana/progress 157a2d6 is pushed (REPORTED, Ezana's walkthrough, 2026-12-09); gates 602 passed, ruff clean, 51 files formatted, pyright 0 errors (REPORTED); Tomas's review is owed.
+  - ezana/progress 157a2d6 is pushed (REPORTED, Ezana's walkthrough, 2026-12-09); gates 602 passed, ruff clean, 51 files formatted, pyright 0 errors (REPORTED); Tomas's yes was typed in the hub on 2026-12-09 at 14:33 and 14:42, based on Claude Code review reports (REPORTED); ezana/progress is on main as of e0e6516 (CONFIRMED).
 - explain_check.py (only if time remains).
-- The real benchmark ran on 2026-12-09 (section 15); doc commit 6031821 on ezana/model-benchmark (REPORTED, Ezana's walkthrough, pushed); Tomas's review is owed.
+- The real benchmark ran on 2026-12-09 (section 15); doc commit 6031821 on ezana/model-benchmark (REPORTED, Ezana's walkthrough, pushed); Tomas's yes was typed in the hub on 2026-12-09 at 14:33 and 14:42, based on Claude Code review reports (REPORTED); ezana/model-benchmark is on main as of e0e6516 (CONFIRMED).
 
 ## 15. 2026-12-09 decisions and facts
 Tags as in section 14 (Rule 10).
@@ -385,9 +385,17 @@ Model licence:
 
 Laptop (REPORTED, Claude Code report in Tomas's session, 2026-12-09): Intel Core i7-8665U, 4 cores / 8 threads, 7.8 GB RAM, no dedicated GPU.
 
-Priorities and scope, 2026-12-09 (REPORTED, Tomas, hub; Ezana's own confirmation of the new-app item is owed):
+Priorities and scope, 2026-12-09 (REPORTED, Tomas, hub). Ezana agreed to the new desktop app replacing the Gradio screen, with phone/Tier B parked, in his message typed in the hub on 2026-12-09 at 14:40 (REPORTED):
 - Tier B (phone) is parked; a laptop PC is the minimum target. Stated by Tomas (REPORTED).
 - The demo is a new desktop app replacing the Gradio screen: local sign-in profile (name and optional PIN, local only, no cloud), a home page "Welcome to Offline Tutor" with cards for Grades 9 to 12, a subject list, and a chat with modes Auto (default), Study plan, Explain, Solve. Only Grade 9 Maths is live; everything else shows "Coming soon". Stated by Tomas (REPORTED).
 - Maths explanations: longer model-written explanations grounded in the verified solution, streamed; graphs and illustrations drawn by the app; no textbook snippets or page images; linear equations only for now (non-linear needs a router change and a new question set under Rule 7); the router stays frozen. Stated by Tomas (REPORTED).
 - Defaults accepted by Tomas 2026-12-09 (REPORTED): linear only with graphs; no book snippets; benchmark first (done); Ezana owns explain_prompt.py and explain_check.py; Tomas owns the tutor and the app. Approved by Tomas, 2026-12-09 (REPORTED).
 - Delegation v2: Ezana typed his yes in the hub on 2026-12-08 19:45; Tomas confirmed in person at 19:53 (CONFIRMED in the hub). Rule 11 is on branch tomas/delegation-v2 (396faa9), merge status is in the contributions log.
+
+## 16. 2026-12-10 state of main
+Tags as in section 14 (Rule 10).
+
+- main is e0e6516; gates 664 passed, ruff clean, pyright 0 errors (CONFIRMED by Tomas's pasted output, 2026-12-10).
+- Eval sets: the 50-question set (eval/eval_50_questions.json) has 32 in_scope and 18 refuse, against a planned 30/20; the fresh set (eval/eval_fresh_25.json) has 16 in_scope and 9 refuse (REPORTED by Ezana). Labels were not edited (Rule 7).
+- Review basis: the five Ezana merge commit subjects (7b28c7a, d3c8cb2, a131097, 1c315ee, 2af768e) read "(reviewed by Tomas)". Tomas's yes was typed in the hub on 2026-12-09 at 14:33 and 14:42, based on Claude Code review reports (REPORTED). History is not rewritten; the contributions-log rows carry the accurate wording.
+- docs/model_benchmark.md: Ezana has not yet read it; no number from it goes into the write-up until he has.
