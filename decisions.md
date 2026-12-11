@@ -345,7 +345,7 @@ Ezana's three optional notes (2026-12-08):
 - Rule 7 wording (decided): docs/collaboration.md is authoritative; Ezana accepted Tomas's statement on 2026-12-03 (REPORTED, Ezana, 2026-12-08); the stricter older wording is a practice, not the rule.
 - Merging ezana/eval-50 and ezana/eval-fresh (answered): per the hub status of 2026-12-07, Ezana merges his original commits after Tomas reviews them, gates first (REPORTED, hub status 2026-12-07).
 - Superseded 2026-12-09: see section 15 (priorities).
-- As of 2026-12-09 afternoon (merges after that are in the contributions log): Reviews pending: this decisions section (tomas/decisions-section-14), tomas/error-log f5ff1f1, tomas/delegation-v2 396faa9. Ezana approved 5965080 of this decisions section on condition that his required changes are made (REPORTED, Ezana, 2026-12-08); they are in the follow-up commit, which he checks (stat and diff only).
+- As of 2026-12-09 afternoon (merges after that are in the contributions log): Reviews pending: this decisions section (tomas/decisions-section-14), tomas/error-log f5ff1f1, tomas/delegation-v2 (396faa9 at the time, head ba16416 when merged; on main since merge 5ff34a4 of 2026-12-09 at 15:05, CONFIRMED, Tomas's pasted git log). Ezana approved 5965080 of this decisions section on condition that his required changes are made (REPORTED, Ezana, 2026-12-08); they are in the follow-up commit, which he checks (stat and diff only).
 - Optional follow-ups from D20 (14.10): revert the test rename in tests/test_tutor.py or add a comment; add a docstring sentence on the title-prefix limit (D16).
 - D21 (14.11): replace the hard-coded set in test_every_reply_kind_has_a_label, together with Task D.
 - D22 (14.10): RESOLVED. tomas/trim-cap head 426bae5 was merged to main as 743c88d on 2026-12-09; gates on the merged result 579 passed, ruff clean, 49 files formatted, pyright 0 errors (REPORTED, Claude Code walkthrough). The decisions are in section 15. History, as recorded on 2026-12-08: cause not yet known: the section field may be coarser than the heading, or the rule has a bug. A fix task is planned on branch tomas/trim-cap: first measure chunk lengths and the section values (numbers only, no text), then decide the cap, a step-list rule and a continuation line. Nothing is decided yet.
@@ -390,35 +390,35 @@ Priorities and scope, 2026-12-09 (REPORTED, Tomas, hub). Ezana agreed to the new
 - The demo is a new desktop app replacing the Gradio screen: local sign-in profile (name and optional PIN, local only, no cloud), a home page "Welcome to Offline Tutor" with cards for Grades 9 to 12, a subject list, and a chat with modes Auto (default), Study plan, Explain, Solve. Only Grade 9 Maths is live; everything else shows "Coming soon". Stated by Tomas (REPORTED).
 - Maths explanations: longer model-written explanations grounded in the verified solution, streamed; graphs and illustrations drawn by the app; no textbook snippets or page images; linear equations only for now (non-linear needs a router change and a new question set under Rule 7); the router stays frozen. Stated by Tomas (REPORTED).
 - Defaults accepted by Tomas 2026-12-09 (REPORTED): linear only with graphs; no book snippets; benchmark first (done); Ezana owns explain_prompt.py and explain_check.py; Tomas owns the tutor and the app. Approved by Tomas, 2026-12-09 (REPORTED).
-- Delegation v2: Ezana typed his yes in the hub on 2026-12-08 19:45; Tomas confirmed in person at 19:53 (CONFIRMED in the hub). Rule 11 is on branch tomas/delegation-v2 (396faa9), merge status is in the contributions log.
+- Delegation v2: Ezana typed his yes in the hub on 2026-12-08 19:45; Tomas confirmed in person at 19:53 (CONFIRMED in the hub). Rule 11 was on branch tomas/delegation-v2 (396faa9 at the time, head ba16416 when merged) and is on main since merge 5ff34a4 of 2026-12-09 at 15:05 (CONFIRMED, Tomas's pasted git log).
 
 ## 16. 2026-12-10 state of main
 Tags as in section 14 (Rule 10).
 
-- main is e0e6516; gates 664 passed, ruff clean, pyright 0 errors (CONFIRMED by Tomas's pasted output, 2026-12-10).
+- main was e0e6516 as of 2026-12-10 at 14:49 (CONFIRMED, Tomas's pasted output); it may have moved since. Gates then: 664 passed, ruff clean, pyright 0 errors.
 - Eval sets: the 50-question set (eval/eval_50_questions.json) has 32 in_scope and 18 refuse, against a planned 30/20; the fresh set (eval/eval_fresh_25.json) has 16 in_scope and 9 refuse (REPORTED by Ezana). Labels were not edited (Rule 7).
 - Review basis: the five Ezana merge commit subjects (7b28c7a, d3c8cb2, a131097, 1c315ee, 2af768e) read "(reviewed by Tomas)". Tomas's yes was typed in the hub on 2026-12-09 at 14:33 and 14:42, based on Claude Code review reports (REPORTED). History is not rewritten; the contributions-log rows carry the accurate wording.
 - docs/model_benchmark.md: Ezana has not yet read it; no number from it goes into the write-up until he has.
 
-Ezana's decisions for progress.py, the quiz and the benchmark doc (reconstructed from hub review notes, confirmed by Ezana 2026-12-10 (REPORTED)):
+Ezana's decisions for progress.py, the quiz and the benchmark doc (reconstructed from hub review notes, confirmed by Ezana 2026-12-10 and 2026-12-11 (REPORTED)): Decisions below: Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
 
 progress.py (157a2d6):
-- SkillProgress is a frozen dataclass: skill, attempts, correct, accuracy. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
-- Public functions: record_attempt(db_path, skill, correct), get_progress(db_path, skills=()), weak_topic(db_path, min_attempts=3), reset_progress(db_path). Tomas's yes to 157a2d6 was typed in the hub 2026-12-09 at 14:42, based on the Claude Code report (REPORTED). The 157a2d6 commit message says 'agreed with Tomas on 2026-12-07'; the hub's records do not confirm that date. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
-- Storage is one sqlite3 table skill_progress: skill as primary key, attempts, correct, with CHECK attempts >= 0 and 0 <= correct <= attempts. Counters only, no question or answer text. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
-- record_attempt is an upsert. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
-- record_attempt raises TypeError if correct is not a bool, and ValueError for an empty skill. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
-- get_progress returns skills in the caller's order with repeats dropped; with no skills given, it uses plain string sort order. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
-- weak_topic compares exact fractions, not floats. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
-- reset_progress empties the table and keeps it. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
-- The parent folder of db_path is not created; the caller must make sure data/ exists. Documented in the docstring; no test covers it. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
-- Every call creates the table if it is missing, so a read at a wrong path creates an empty database there. Documented in the docstring; no test covers it. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
-- skill is a plain str; progress.py does not import from quiz.py, and the app must use the quiz skill names. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
-- Eleventh decision (a process rule; there is no code to check it against): ruff format on a branch's own new files is allowed, followed by a full gate re-run and a mention in the walkthrough. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
+- SkillProgress is a frozen dataclass: skill, attempts, correct, accuracy.
+- Public functions: record_attempt(db_path, skill, correct), get_progress(db_path, skills=()), weak_topic(db_path, min_attempts=3), reset_progress(db_path). Tomas's yes to 157a2d6 was typed in the hub 2026-12-09 at 14:42, based on the Claude Code report (REPORTED). The 157a2d6 commit message says 'agreed with Tomas on 2026-12-07'. Section 14 records the interface as agreed 2026-12-07 (REPORTED) and Tomas's AGREED line as sent 2026-12-08 (REPORTED, hub); its text is not recorded.
+- Storage is one sqlite3 table skill_progress: skill as primary key, attempts, correct, with CHECK attempts >= 0 and 0 <= correct <= attempts. Counters only, no question or answer text.
+- record_attempt is an upsert.
+- record_attempt raises TypeError if correct is not a bool, and ValueError for an empty skill.
+- get_progress returns skills in the caller's order with repeats dropped; with no skills given, it uses plain string sort order.
+- weak_topic compares exact fractions, not floats.
+- reset_progress empties the table and keeps it.
+- The parent folder of db_path is not created; the caller must make sure data/ exists. Documented in the docstring; no test covers it.
+- Every call creates the table if it is missing, so a read at a wrong path creates an empty database there. Follows from the docstring's statement that every call creates the table; no test covers it.
+- skill is a plain str; progress.py does not import from quiz.py, and the app must use the quiz skill names.
+- Eleventh decision (a process rule; there is no code to check it against): ruff format on a branch's own new files is allowed, followed by a full gate re-run and a mention in the walkthrough.
 
 quiz.py (08f30f6):
-- The error class is QuizVerificationError, renamed from VerificationError to avoid a clash with equations.VerificationError. Tomas accepted the name (REPORTED, hub). The quiz skill names are "3.1.one_side" and "3.1.both_sides". Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
+- The error class is QuizVerificationError, renamed from VerificationError to avoid a clash with equations.VerificationError. Tomas accepted the name (REPORTED, hub). The quiz skill names are "3.1.one_side" and "3.1.both_sides".
 
 benchmark doc (6031821):
-- Memory in the 2026-12-09 results is reported in MiB (bytes / 1024^2), per docs/model_benchmark.md line 87 and the two results tables. The blank template table (line 68) and the script's printed header (scripts/bench_explain.py line 466) still say 'peak MB' although the script divides by 2**20. OPEN ITEM: relabel them. The two peak-memory lines in decisions.md section 15 that said MB were corrected to MiB in 2cd05b9 (CONFIRMED). Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
-- Derived prompt-speed figures are labelled ESTIMATE; the doc states what was not measured (explanation quality was not measured). Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
+- Memory in the 2026-12-09 results is reported in MiB (bytes / 1024^2), per docs/model_benchmark.md line 87 and the two results tables. The blank template table (line 68) and the script's printed header (scripts/bench_explain.py line 466) still say 'peak MB' although the script divides by 2**20. OPEN ITEM: relabel them. The two peak-memory lines in decisions.md section 15 that said MB were corrected to MiB in 2cd05b9 (CONFIRMED, git history read in Ezana's side chat).
+- Derived prompt-speed figures are labelled ESTIMATE; the doc states what was not measured (explanation quality was not measured).
