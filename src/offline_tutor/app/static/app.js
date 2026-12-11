@@ -319,9 +319,17 @@
     addTutorMessage(null, "Type a linear equation to solve, or ask a question about the lesson.");
   }
 
-  function scrollDown() {
+  // Bring the newest message into view: its top if it is taller than the
+  // list, otherwise the bottom (the browser stops at the end of the list).
+  function scrollToMessage(item) {
     var list = $("messages");
-    list.scrollTop = list.scrollHeight;
+    var top = Math.max(0, item.offsetTop - 16);
+    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (list.scrollTo) {
+      list.scrollTo({ top: top, behavior: still ? "auto" : "smooth" });
+    } else {
+      list.scrollTop = top;
+    }
   }
 
   function addStudentMessage(text) {
@@ -329,21 +337,75 @@
     item.appendChild(el("div", "msg-who", "You"));
     item.appendChild(el("div", "msg-body", text));
     $("messages").appendChild(item);
-    scrollDown();
+    scrollToMessage(item);
   }
 
-  function addTutorMessage(reply, text, extraClass) {
-    var item = el("li", "msg msg-tutor" + (extraClass ? " " + extraClass : ""));
-    var who = el("div", "msg-who", "Tutor");
+  // Copy through the clipboard API, else through a hidden selected textarea.
+  function copyText(text) {
+    function bySelection() {
+      var area = el("textarea", "visually-hidden");
+      area.value = text;
+      document.body.appendChild(area);
+      area.select();
+      var ok = document.execCommand("copy");
+      area.remove();
+      if (!ok) { throw new Error("copy failed"); }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(bySelection);
+    }
+    return Promise.resolve().then(bySelection);
+  }
+
+  function copyButton(text) {
+    var button = el("button", "copy", "Copy");
+    button.type = "button";
+    button.setAttribute("aria-label", "Copy this reply");
+    button.addEventListener("click", function () {
+      copyText(text).then(function () {
+        button.textContent = "Copied";
+      }).catch(function () {
+        button.textContent = "Copy failed";
+      }).then(function () {
+        window.setTimeout(function () { button.textContent = "Copy"; }, 1500);
+      });
+    });
+    return button;
+  }
+
+  // Draw a reply into a tutor message, in place, so the list does not jump.
+  function showReply(item, reply, text) {
+    var who = item.querySelector(".msg-who");
+    var body = item.querySelector(".msg-body");
+    item.className = "msg msg-tutor";
+    who.textContent = "Tutor";
     if (reply && reply.badge) {
       who.appendChild(el("span", "badge badge-" + reply.kind, reply.badge));
     }
-    item.appendChild(who);
-    var body = el("div", "msg-body rich");
+    if (reply && reply.text) { who.appendChild(copyButton(reply.text)); }
     renderReply(body, reply || { kind: "note", text: text });
-    item.appendChild(body);
+    scrollToMessage(item);
+  }
+
+  function addTutorMessage(reply, text) {
+    var item = el("li", "msg msg-tutor");
+    item.appendChild(el("div", "msg-who"));
+    item.appendChild(el("div", "msg-body rich"));
     $("messages").appendChild(item);
-    scrollDown();
+    showReply(item, reply, text);
+    return item;
+  }
+
+  // Three pulsing dots while a reply is on its way.
+  function addThinking() {
+    var item = addTutorMessage(null, "");
+    item.className = "msg msg-tutor msg-pending";
+    var dots = el("span", "thinking");
+    dots.appendChild(el("span", "visually-hidden", "Thinking"));
+    for (var i = 0; i < 3; i++) {
+      dots.appendChild(el("span", "dot")).setAttribute("aria-hidden", "true");
+    }
+    item.querySelector(".msg-body").appendChild(dots);
     return item;
   }
 
@@ -358,13 +420,11 @@
     $("send").disabled = true;
     addStudentMessage(question);
     $("question").value = "";
-    var pending = addTutorMessage(null, "Working on it...", "msg-pending");
+    var pending = addThinking();
     askTutor(question, selectedMode()).then(function (reply) {
-      pending.remove();
-      addTutorMessage(reply);
+      showReply(pending, reply);
     }).catch(function (e) {
-      pending.remove();
-      addTutorMessage({ kind: "error", badge: "Error", text: e.message });
+      showReply(pending, { kind: "error", badge: "Error", text: e.message });
     }).then(function () {
       state.busy = false;
       $("send").disabled = false;

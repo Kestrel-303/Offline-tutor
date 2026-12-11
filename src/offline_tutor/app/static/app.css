@@ -319,7 +319,9 @@ main:focus { outline: none; }
   flex-direction: column;
   gap: 0.75rem;
 }
-main:has(.screen-chat:not([hidden])) { padding-bottom: 1rem; }
+/* The chat fills the window: less padding, and only the list scrolls. */
+main:has(.screen-chat:not([hidden])) { padding: 1rem 2rem 0.75rem; }
+.screen-chat { gap: 0.6rem; }
 
 .chat-head {
   display: flex;
@@ -328,7 +330,7 @@ main:has(.screen-chat:not([hidden])) { padding-bottom: 1rem; }
   gap: 1rem 1.25rem;
 }
 .chat-head .btn-back { margin: 0; }
-.chat-head h1 { margin: 0; font-size: 1.7rem; flex: 1; }
+.chat-head h1 { margin: 0; font-size: 1.5rem; flex: 1; }
 
 .modes {
   display: flex;
@@ -365,9 +367,11 @@ main:has(.screen-chat:not([hidden])) { padding-bottom: 1rem; }
 .mode-soon .badge { font-size: 0.7rem; }
 
 .messages {
-  flex: 1;
-  min-height: 12rem;
+  flex: 1 1 0;
+  min-height: 10rem;
+  position: relative; /* offsetTop of a message is measured from here */
   overflow-y: auto;
+  scrollbar-gutter: stable; /* no sideways jump when the scrollbar appears */
   list-style: none;
   margin: 0;
   padding: 1.25rem;
@@ -392,7 +396,41 @@ main:has(.screen-chat:not([hidden])) { padding-bottom: 1rem; }
 }
 .msg-student .msg-body { background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
 .msg-tutor .msg-body { background: var(--bg); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
-.msg-pending .msg-body { color: var(--muted); font-style: italic; }
+.msg-pending .msg-body { color: var(--muted); }
+
+.copy {
+  margin-left: auto;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+.copy:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Thinking indicator: three dots that rise in turn. */
+.thinking { display: inline-flex; align-items: center; gap: 0.35rem; height: 1.5em; }
+.thinking .dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.35;
+  animation: thinking 1.2s ease-in-out infinite;
+}
+.thinking .dot:nth-child(3) { animation-delay: 0.15s; }
+.thinking .dot:nth-child(4) { animation-delay: 0.3s; }
+@keyframes thinking {
+  0%, 70%, 100% { transform: translateY(0); opacity: 0.35; }
+  35% { transform: translateY(-0.3rem); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thinking .dot { animation: none; opacity: 0.6; }
+}
 
 /* Markdown-lite (app.js renderMarkdown): line breaks come from the blocks. */
 .msg-body.rich { white-space: normal; }
@@ -445,13 +483,14 @@ main:has(.screen-chat:not([hidden])) { padding-bottom: 1rem; }
 .check { color: var(--muted); font-size: 0.95rem; }
 .lesson-note { color: var(--muted); font-style: italic; }
 
-.examples { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.examples-label { color: var(--muted); font-weight: 600; }
+/* One row of examples, scrolled sideways if needed, so its height never changes. */
+.examples { display: flex; align-items: center; gap: 0.5rem; overflow-x: auto; white-space: nowrap; }
+.examples-label { flex: none; color: var(--muted); font-weight: 600; }
 .example {
   font: inherit;
   font-size: 0.95rem;
   padding: 0.35rem 0.8rem;
-  margin: 0 0.4rem 0.4rem 0;
+  margin: 0 0.4rem 0 0;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--surface);

@@ -251,3 +251,34 @@ def test_server_offers_the_gradio_examples_by_default() -> None:
         assert server.static_dir == STATIC_DIR
     finally:
         server.server_close()
+
+
+def _source(name: str) -> str:
+    return (STATIC_DIR / name).read_text(encoding="utf-8")
+
+
+def test_thinking_indicator_is_animated_and_respects_reduced_motion() -> None:
+    js, css = _source("app.js"), _source("app.css")
+    assert 'el("span", "thinking")' in js
+    assert "@keyframes thinking" in css
+    assert "prefers-reduced-motion: reduce" in css
+
+
+def test_replies_replace_the_thinking_message_in_place() -> None:
+    js = _source("app.js")
+    # The pending message is filled, not removed and added again.
+    assert "pending.remove()" not in js
+    assert "showReply(pending, reply)" in js
+
+
+def test_newest_message_scrolls_smoothly_and_replies_can_be_copied() -> None:
+    js = _source("app.js")
+    assert '"smooth"' in js
+    assert "copyButton(reply.text)" in js
+    assert "navigator.clipboard" in js
+
+
+def test_chat_list_keeps_a_steady_layout() -> None:
+    css = _source("app.css")
+    assert "scrollbar-gutter: stable" in css
+    assert "flex: 1 1 0;" in css
