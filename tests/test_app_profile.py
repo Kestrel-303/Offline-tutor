@@ -111,11 +111,13 @@ def test_bad_names_rejected(tmp_path: Path, name: str) -> None:
 
 def test_non_ascii_name_kept(tmp_path: Path) -> None:
     store = _store(tmp_path)
-    made = store.create("Made É Up")
-    assert _store(tmp_path).profiles()[0].name == "Made É Up" == made.name
+    made = store.create("Made \u00c9 Up")
+    assert _store(tmp_path).profiles()[0].name == "Made \u00c9 Up" == made.name
 
 
-@pytest.mark.parametrize("pin", ["123", "123456789", "12a4", "١٢٣٤"])
+@pytest.mark.parametrize(
+    "pin", ["123", "123456789", "12a4", "\u0661\u0662\u0663\u0664"]
+)
 def test_bad_pins_rejected(tmp_path: Path, pin: str) -> None:
     store = _store(tmp_path)
     with pytest.raises(ProfileError):

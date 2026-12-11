@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Offline Tutor</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">OT</span>
+      <span class="brand-name">Offline Tutor</span>
+    </div>
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <ol id="crumbs"></ol>
+    </nav>
+    <div class="topbar-actions">
+      <span class="who" id="who" hidden>
+        <span class="who-label">Profile:</span>
+        <strong id="who-name"></strong>
+      </span>
+      <button type="button" class="btn btn-quiet" id="switch-profile" hidden>Switch profile</button>
+      <button type="button" class="btn btn-quiet" id="quit">Quit</button>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+
+    <!-- Sign in -->
+    <section class="screen" id="screen-signin" aria-labelledby="signin-title">
+      <div class="signin">
+        <div class="signin-intro">
+          <h1 id="signin-title" tabindex="-1">Offline Tutor</h1>
+          <p class="lead">Choose your profile to begin.</p>
+          <p class="privacy">Everything stays on this computer. Nothing is sent anywhere.</p>
+        </div>
+
+        <div class="panel">
+          <h2>Profiles</h2>
+          <p class="hint" id="no-profiles" hidden>No profiles yet. Make one, or continue as guest.</p>
+          <ul class="profile-list" id="profile-list"></ul>
+          <p class="form-error" id="profiles-error" role="alert"></p>
+
+          <form class="pin-form" id="pin-form" hidden novalidate>
+            <label for="pin-input">PIN for <span id="pin-for"></span></label>
+            <div class="row">
+              <input id="pin-input" name="pin" type="password" inputmode="numeric"
+                     autocomplete="off" maxlength="8" required>
+              <button type="submit" class="btn btn-primary">Sign in</button>
+              <button type="button" class="btn btn-quiet" id="pin-cancel">Cancel</button>
+            </div>
+            <p class="form-error" id="pin-error" role="alert"></p>
+          </form>
+
+          <div class="guest">
+            <button type="button" class="btn btn-secondary" id="guest">Continue as guest</button>
+            <span class="hint">Nothing is saved.</span>
+          </div>
+        </div>
+
+        <form class="panel" id="new-profile-form" novalidate>
+          <h2>New profile</h2>
+          <label for="new-name">Your name</label>
+          <input id="new-name" name="name" type="text" maxlength="40" autocomplete="off" required>
+          <label for="new-pin">PIN <span class="optional">(optional)</span></label>
+          <input id="new-pin" name="pin" type="password" inputmode="numeric"
+                 autocomplete="off" maxlength="8" aria-describedby="new-pin-hint">
+          <p class="hint" id="new-pin-hint">4 to 8 digits. It only stops others on this computer opening your profile by mistake.</p>
+          <button type="submit" class="btn btn-primary">Create profile</button>
+          <p class="form-error" id="new-error" role="alert"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- Home: grades -->
+    <section class="screen" id="screen-home" aria-labelledby="home-title" hidden>
+      <h1 id="home-title" tabindex="-1">Welcome to Offline Tutor</h1>
+      <p class="lead" id="greeting"></p>
+      <ul class="cards cards-4">
+        <li>
+          <button type="button" class="card card-live" data-go="subjects">
+            <span class="card-kicker">Grade</span>
+            <span class="card-big">9</span>
+            <span class="card-note">Start here</span>
+          </button>
+        </li>
+        <li>
+          <div class="card card-soon" aria-disabled="true">
+            <span class="card-kicker">Grade</span>
+            <span class="card-big">10</span>
+            <span class="badge badge-soon">Coming soon</span>
+          </div>
+        </li>
+        <li>
+          <div class="card card-soon" aria-disabled="true">
+            <span class="card-kicker">Grade</span>
+            <span class="card-big">11</span>
+            <span class="badge badge-soon">Coming soon</span>
+          </div>
+        </li>
+        <li>
+          <div class="card card-soon" aria-disabled="true">
+            <span class="card-kicker">Grade</span>
+            <span class="card-big">12</span>
+            <span class="badge badge-soon">Coming soon</span>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Grade 9 subjects -->
+    <section class="screen" id="screen-subjects" aria-labelledby="subjects-title" hidden>
+      <button type="button" class="btn btn-back" data-back>Back</button>
+      <h1 id="subjects-title" tabindex="-1">Grade 9 subjects</h1>
+      <ul class="cards cards-4">
+        <li>
+          <button type="button" class="card card-live" data-go="topics">
+            <span class="card-title">Maths</span>
+            <span class="card-note">Open</span>
+          </button>
+        </li>
+        <li><div class="card card-soon" aria-disabled="true"><span class="card-title">English</span><span class="badge badge-soon">Coming soon</span></div></li>
+        <li><div class="card card-soon" aria-disabled="true"><span class="card-title">Physics</span><span class="badge badge-soon">Coming soon</span></div></li>
+        <li><div class="card card-soon" aria-disabled="true"><span class="card-title">Chemistry</span><span class="badge badge-soon">Coming soon</span></div></li>
+        <li><div class="card card-soon" aria-disabled="true"><span class="card-title">Biology</span><span class="badge badge-soon">Coming soon</span></div></li>
+        <li><div class="card card-soon" aria-disabled="true"><span class="card-title">Geography</span><span class="badge badge-soon">Coming soon</span></div></li>
+        <li><div class="card card-soon" aria-disabled="true"><span class="card-title">History</span><span class="badge badge-soon">Coming soon</span></div></li>
+      </ul>
+    </section>
+
+    <!-- Grade 9 Maths topics -->
+    <section class="screen" id="screen-topics" aria-labelledby="topics-title" hidden>
+      <button type="button" class="btn btn-back" data-back>Back</button>
+      <h1 id="topics-title" tabindex="-1">Grade 9 Maths</h1>
+      <ul class="cards cards-wide">
+        <li>
+          <button type="button" class="card card-live card-row" data-go="chat">
+            <span class="card-title">Linear equations</span>
+            <span class="card-note">Solve an equation step by step, or ask about the lesson.</span>
+          </button>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Chat -->
+    <section class="screen screen-chat" id="screen-chat" aria-labelledby="chat-title" hidden>
+      <div class="chat-head">
+        <button type="button" class="btn btn-back" data-back>Back</button>
+        <h1 id="chat-title" tabindex="-1">Linear equations</h1>
+        <fieldset class="modes">
+          <legend>Mode</legend>
+          <label class="mode">
+            <input type="radio" name="mode" value="auto" checked>
+            <span>Auto</span>
+          </label>
+          <label class="mode mode-soon">
+            <input type="radio" name="mode" value="study_plan" disabled>
+            <span>Study plan</span>
+            <span class="badge badge-soon">Coming soon</span>
+          </label>
+          <label class="mode mode-soon">
+            <input type="radio" name="mode" value="explain" disabled>
+            <span>Explain</span>
+            <span class="badge badge-soon">Coming soon</span>
+          </label>
+          <label class="mode">
+            <input type="radio" name="mode" value="solve">
+            <span>Solve</span>
+          </label>
+        </fieldset>
+      </div>
+
+      <ol class="messages" id="messages" role="log" aria-live="polite" aria-label="Conversation"></ol>
+
+      <div class="examples" id="examples-row" hidden>
+        <span class="examples-label">Try:</span>
+        <span id="examples"></span>
+      </div>
+
+      <form class="composer" id="composer" novalidate>
+        <label class="visually-hidden" for="question">Your question</label>
+        <input id="question" name="question" type="text" autocomplete="off"
+               placeholder="Type an equation or a question, then press Enter">
+        <button type="submit" class="btn btn-primary" id="send">Send</button>
+      </form>
+    </section>
+
+    <!-- Stopped -->
+    <section class="screen" id="screen-closed" aria-labelledby="closed-title" hidden>
+      <h1 id="closed-title" tabindex="-1">Offline Tutor has stopped</h1>
+      <p class="lead">You can close this window now.</p>
+    </section>
+
+  </main>
+
+  <footer class="footer">Designed for students with little or no internet. Runs fully offline.</footer>
+</body>
+</html>

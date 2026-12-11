@@ -1,0 +1,363 @@
+// Offline Tutor screens. Plain JavaScript, no framework; talks only to the
+// local server that served this page.
+"use strict";
+
+(function () {
+  var PING_MS = 5000;
+
+  // Screen tree: each screen knows its parent (for Back) and its crumb label.
+  var SCREENS = {
+    signin: { parent: null, label: null },
+    home: { parent: null, label: "Home" },
+    subjects: { parent: "home", label: "Grade 9" },
+    topics: { parent: "subjects", label: "Maths" },
+    chat: { parent: "topics", label: "Linear equations" },
+    closed: { parent: null, label: null }
+  };
+
+  var state = { profile: null, screen: "signin", pendingProfile: null, busy: false };
+
+  function $(id) { return document.getElementById(id); }
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) { node.className = className; }
+    if (text !== undefined) { node.textContent = text; }
+    return node;
+  }
+
+  // --- Server calls -------------------------------------------------------
+
+  function api(method, path, body) {
+    var options = { method: method, cache: "no-store", headers: {} };
+    if (method === "POST") {
+      options.headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify(body || {});
+    }
+    return fetch(path, options).then(function (response) {
+      return response.json().then(function (data) {
+        if (!response.ok) {
+          var error = new Error(data.error || "Something went wrong.");
+          error.status = response.status;
+          throw error;
+        }
+        return data;
+      });
+    });
+  }
+
+  // One way to ask the tutor. A later streaming endpoint can replace the
+  // body of this function and keep the same reply fields.
+  function askTutor(question, mode) {
+    return api("POST", "/api/ask", { question: question, mode: mode });
+  }
+
+  // --- Heartbeat: the server stops when the pings stop ---------------------
+
+  function startHeartbeat() {
+    // A worker keeps pinging even when the window is in the background,
+    // where page timers may be slowed down.
+    try {
+      var worker = new Worker("ping-worker.js");
+      worker.onmessage = function (event) {
+        if (event.data === "down") { showStopped(); }
+      };
+      worker.postMessage({ intervalMs: PING_MS });
+      state.worker = worker;
+      return;
+    } catch (e) {
+      // Fall back to a page timer.
+    }
+    state.timer = window.setInterval(function () {
+      fetch("/api/ping", { cache: "no-store" }).catch(showStopped);
+    }, PING_MS);
+  }
+
+  function stopHeartbeat() {
+    if (state.worker) { state.worker.terminate(); state.worker = null; }
+    if (state.timer) { window.clearInterval(state.timer); state.timer = null; }
+  }
+
+  function showStopped() {
+    stopHeartbeat();
+    if (state.screen !== "closed") { show("closed"); }
+  }
+
+  // --- Navigation ----------------------------------------------------------
+
+  function trail(name) {
+    var names = [];
+    for (var n = name; n; n = SCREENS[n].parent) { names.unshift(n); }
+    return names.filter(function (n) { return SCREENS[n].label; });
+  }
+
+  function renderCrumbs(name) {
+    var list = $("crumbs");
+    list.textContent = "";
+    var names = trail(name);
+    names.forEach(function (n, i) {
+      var item = el("li");
+      if (i > 0) {
+        var sep = el("span", "sep", "\u203a");
+        sep.setAttribute("aria-hidden", "true");
+        item.appendChild(sep);
+        item.appendChild(document.createTextNode(" "));
+      }
+      if (i === names.length - 1) {
+        var here = el("span", null, SCREENS[n].label);
+        here.setAttribute("aria-current", "page");
+        item.appendChild(here);
+      } else {
+        var link = el("button", null, SCREENS[n].label);
+        link.type = "button";
+        link.addEventListener("click", function () { show(n); });
+        item.appendChild(link);
+      }
+      list.appendChild(item);
+    });
+  }
+
+  function show(name) {
+    Object.keys(SCREENS).forEach(function (n) {
+      $("screen-" + n).hidden = n !== name;
+    });
+    state.screen = name;
+    renderCrumbs(name);
+    var signedIn = state.profile !== null && name !== "signin" && name !== "closed";
+    $("who").hidden = !signedIn;
+    $("switch-profile").hidden = !signedIn;
+    $("quit").hidden = name === "closed";
+    if (name === "chat") {
+      $("question").focus();
+    } else {
+      var heading = $("screen-" + name).querySelector("h1");
+      if (heading) { heading.focus(); }
+    }
+  }
+
+  function goBack() {
+    var parent = SCREENS[state.screen].parent;
+    if (parent) { show(parent); }
+  }
+
+  // --- Sign in -------------------------------------------------------------
+
+  function signedIn(profile) {
+    state.profile = profile;
+    $("who-name").textContent = profile.name;
+    $("greeting").textContent = profile.guest
+      ? "Hello, Guest. Choose your grade. Nothing from this visit is saved."
+      : "Hello, " + profile.name + ". Choose your grade.";
+    clearChat();
+    show("home");
+  }
+
+  function loadProfiles() {
+    return api("GET", "/api/profiles").then(function (data) {
+      var list = $("profile-list");
+      list.textContent = "";
+      data.profiles.forEach(function (profile) {
+        var item = el("li");
+        var button = el("button", "profile-btn");
+        button.type = "button";
+        button.appendChild(el("span", null, profile.name));
+        if (profile.has_pin) { button.appendChild(el("span", "lock", "PIN")); }
+        button.addEventListener("click", function () { chooseProfile(profile); });
+        item.appendChild(button);
+        list.appendChild(item);
+      });
+      $("no-profiles").hidden = data.profiles.length > 0;
+    }).catch(function () {
+      $("no-profiles").hidden = false;
+    });
+  }
+
+  function chooseProfile(profile) {
+    if (!profile.has_pin) {
+      api("POST", "/api/signin", { id: profile.id }).then(signedIn).catch(function (e) {
+        $("profiles-error").textContent = e.message;
+      });
+      return;
+    }
+    state.pendingProfile = profile;
+    $("pin-for").textContent = profile.name;
+    $("pin-input").value = "";
+    $("pin-error").textContent = "";
+    $("pin-form").hidden = false;
+    $("pin-input").focus();
+  }
+
+  function closePinForm() {
+    state.pendingProfile = null;
+    $("pin-form").hidden = true;
+  }
+
+  function showSignIn() {
+    state.profile = null;
+    closePinForm();
+    $("new-error").textContent = "";
+    $("profiles-error").textContent = "";
+    loadProfiles();
+    show("signin");
+  }
+
+  // --- Chat ----------------------------------------------------------------
+
+  function selectedMode() {
+    var checked = document.querySelector('input[name="mode"]:checked');
+    return checked ? checked.value : "auto";
+  }
+
+  function clearChat() {
+    $("messages").textContent = "";
+    addTutorMessage(null, "Type a linear equation to solve, or ask a question about the lesson.");
+  }
+
+  function scrollDown() {
+    var list = $("messages");
+    list.scrollTop = list.scrollHeight;
+  }
+
+  function addStudentMessage(text) {
+    var item = el("li", "msg msg-student");
+    item.appendChild(el("div", "msg-who", "You"));
+    item.appendChild(el("div", "msg-body", text));
+    $("messages").appendChild(item);
+    scrollDown();
+  }
+
+  // Lines that start with "Answer:" are shown in bold.
+  function fillBody(body, text) {
+    text.split("\n").forEach(function (line, i) {
+      if (i > 0) { body.appendChild(document.createTextNode("\n")); }
+      if (line.indexOf("Answer:") === 0) {
+        body.appendChild(el("span", "answer", line));
+      } else {
+        body.appendChild(document.createTextNode(line));
+      }
+    });
+  }
+
+  function addTutorMessage(reply, text, extraClass) {
+    var item = el("li", "msg msg-tutor" + (extraClass ? " " + extraClass : ""));
+    var who = el("div", "msg-who", "Tutor");
+    if (reply && reply.badge) {
+      who.appendChild(el("span", "badge badge-" + reply.kind, reply.badge));
+    }
+    item.appendChild(who);
+    var body = el("div", "msg-body");
+    fillBody(body, reply ? reply.text : text);
+    item.appendChild(body);
+    $("messages").appendChild(item);
+    scrollDown();
+    return item;
+  }
+
+  function send(question) {
+    question = question.trim();
+    if (state.busy) { return; }
+    if (!question) {
+      $("question").focus();
+      return;
+    }
+    state.busy = true;
+    $("send").disabled = true;
+    addStudentMessage(question);
+    $("question").value = "";
+    var pending = addTutorMessage(null, "Working on it...", "msg-pending");
+    askTutor(question, selectedMode()).then(function (reply) {
+      pending.remove();
+      addTutorMessage(reply);
+    }).catch(function (e) {
+      pending.remove();
+      addTutorMessage({ kind: "error", badge: "Error", text: e.message });
+    }).then(function () {
+      state.busy = false;
+      $("send").disabled = false;
+      $("question").focus();
+    });
+  }
+
+  function loadExamples() {
+    api("GET", "/api/config").then(function (config) {
+      var holder = $("examples");
+      holder.textContent = "";
+      config.examples.forEach(function (example) {
+        var button = el("button", "example", example);
+        button.type = "button";
+        button.addEventListener("click", function () { send(example); });
+        holder.appendChild(button);
+      });
+      $("examples-row").hidden = config.examples.length === 0;
+    }).catch(function () { /* examples are optional */ });
+  }
+
+  // --- Quit ----------------------------------------------------------------
+
+  function quit() {
+    stopHeartbeat();
+    api("POST", "/api/quit").catch(function () { /* already stopped */ }).then(function () {
+      show("closed");
+      // Works in an app window; a normal browser tab may ignore it.
+      window.close();
+    });
+  }
+
+  // --- Wiring --------------------------------------------------------------
+
+  function wire() {
+    $("guest").addEventListener("click", function () {
+      api("POST", "/api/guest").then(signedIn).catch(function (e) {
+        $("profiles-error").textContent = e.message;
+      });
+    });
+
+    $("pin-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var profile = state.pendingProfile;
+      if (!profile) { return; }
+      api("POST", "/api/signin", { id: profile.id, pin: $("pin-input").value })
+        .then(function (p) { closePinForm(); signedIn(p); })
+        .catch(function (e) {
+          $("pin-error").textContent = e.message;
+          $("pin-input").select();
+        });
+    });
+    $("pin-cancel").addEventListener("click", closePinForm);
+
+    $("new-profile-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var pin = $("new-pin").value;
+      api("POST", "/api/profiles", { name: $("new-name").value, pin: pin || null })
+        .then(function (profile) {
+          $("new-name").value = "";
+          $("new-pin").value = "";
+          $("new-error").textContent = "";
+          signedIn(profile);
+        })
+        .catch(function (e) { $("new-error").textContent = e.message; });
+    });
+
+    document.querySelectorAll("[data-go]").forEach(function (button) {
+      button.addEventListener("click", function () { show(button.getAttribute("data-go")); });
+    });
+    document.querySelectorAll("[data-back]").forEach(function (button) {
+      button.addEventListener("click", goBack);
+    });
+
+    $("composer").addEventListener("submit", function (event) {
+      event.preventDefault();
+      send($("question").value);
+    });
+
+    $("switch-profile").addEventListener("click", showSignIn);
+    $("quit").addEventListener("click", quit);
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    wire();
+    startHeartbeat();
+    loadExamples();
+    showSignIn();
+  });
+})();
