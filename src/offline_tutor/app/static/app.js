@@ -26,6 +26,71 @@
     return node;
   }
 
+  // --- Markdown-lite -------------------------------------------------------
+  // A small, safe subset for tutor text: "## " headings, "- " and "1. "
+  // lists, "> " callouts, **bold**, `code` for equations, and paragraphs.
+  // Built with createElement and textContent only (never HTML parsing), so any
+  // "<" in the text stays text. Each call redraws the whole text, so a reply
+  // that grows piece by piece can be drawn again as each piece arrives; a
+  // marker that is not closed yet shows as plain text until it is.
+
+  var INLINE = /(`[^`\n]+`|\*\*[^*\n]+\*\*)/;
+
+  function appendInline(parent, text) {
+    // split() with a capturing group puts the matches at the odd places.
+    text.split(INLINE).forEach(function (part, i) {
+      if (!part) { return; }
+      if (i % 2 === 0) {
+        parent.appendChild(document.createTextNode(part));
+      } else if (part.charAt(0) === "`") {
+        parent.appendChild(el("code", null, part.slice(1, -1)));
+      } else {
+        parent.appendChild(el("strong", null, part.slice(2, -2)));
+      }
+    });
+    return parent;
+  }
+
+  function renderMarkdown(container, text) {
+    container.textContent = "";
+    var open = null; // the list, callout or paragraph that the next line may join
+    String(text || "").split("\n").forEach(function (raw) {
+      var line = raw.replace(/\s+$/, "");
+      var m;
+      if (!line) {
+        open = null;
+      } else if ((m = /^#{1,3}\s+(.*)$/.exec(line))) {
+        container.appendChild(appendInline(el("h3", "md-heading"), m[1]));
+        open = null;
+      } else if ((m = /^\s*[-*]\s+(.*)$/.exec(line))) {
+        if (!open || open.type !== "ul") {
+          open = { type: "ul", node: container.appendChild(el("ul", "md-list")) };
+        }
+        open.node.appendChild(appendInline(el("li"), m[1]));
+      } else if ((m = /^\s*(\d+)[.)]\s+(.*)$/.exec(line))) {
+        if (!open || open.type !== "ol") {
+          open = { type: "ol", node: container.appendChild(el("ol", "md-list")) };
+          if (m[1] !== "1") { open.node.setAttribute("start", m[1]); }
+        }
+        open.node.appendChild(appendInline(el("li"), m[2]));
+      } else if ((m = /^>\s?(.*)$/.exec(line))) {
+        if (open && open.type === "quote") {
+          appendInline(open.para, " " + m[1]);
+        } else {
+          var quote = container.appendChild(el("blockquote", "md-callout"));
+          open = { type: "quote", node: quote, para: quote.appendChild(el("p")) };
+          appendInline(open.para, m[1]);
+        }
+      } else if (open && open.type === "p") {
+        appendInline(open.node, " " + line.trim());
+      } else {
+        open = { type: "p", node: container.appendChild(el("p")) };
+        appendInline(open.node, line.trim());
+      }
+    });
+    return container;
+  }
+
   // --- Server calls -------------------------------------------------------
 
   function api(method, path, body) {
@@ -352,6 +417,13 @@
 
     $("switch-profile").addEventListener("click", showSignIn);
     $("quit").addEventListener("click", quit);
+  }
+
+  // Under node (tests only) hand out the drawing functions instead of
+  // starting the screens.
+  if (typeof module === "object" && module.exports) {
+    module.exports = { renderMarkdown: renderMarkdown };
+    return;
   }
 
   document.addEventListener("DOMContentLoaded", function () {

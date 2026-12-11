@@ -394,6 +394,32 @@ main:has(.screen-chat:not([hidden])) { padding-bottom: 1rem; }
 .msg-body .answer { font-weight: 700; color: var(--solved-ink); }
 .msg-pending .msg-body { color: var(--muted); font-style: italic; }
 
+/* Markdown-lite (app.js renderMarkdown): line breaks come from the blocks. */
+.msg-body.rich { white-space: normal; }
+.rich > :first-child { margin-top: 0; }
+.rich > :last-child { margin-bottom: 0; }
+.rich p { margin: 0 0 0.6rem; }
+.md-heading { font-size: 1.1rem; margin: 0.9rem 0 0.4rem; color: var(--ink); }
+.md-list { margin: 0 0 0.6rem; padding-left: 1.6rem; }
+.md-list li { margin: 0.2rem 0; padding-left: 0.2rem; }
+.md-callout {
+  margin: 0 0 0.6rem;
+  padding: 0.55rem 0.9rem;
+  border-left: 4px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 0 10px 10px 0;
+}
+.md-callout p { margin: 0; }
+.rich code {
+  font-family: var(--mono);
+  font-size: 0.95em;
+  padding: 0.05rem 0.35rem;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
 .examples { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .examples-label { color: var(--muted); font-weight: 600; }
 .example {
