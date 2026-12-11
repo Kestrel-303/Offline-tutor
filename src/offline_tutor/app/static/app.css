@@ -391,7 +391,6 @@ main:has(.screen-chat:not([hidden])) { padding-bottom: 1rem; }
 }
 .msg-student .msg-body { background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
 .msg-tutor .msg-body { background: var(--bg); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
-.msg-body .answer { font-weight: 700; color: var(--solved-ink); }
 .msg-pending .msg-body { color: var(--muted); font-style: italic; }
 
 /* Markdown-lite (app.js renderMarkdown): line breaks come from the blocks. */
@@ -419,6 +418,30 @@ main:has(.screen-chat:not([hidden])) { padding-bottom: 1rem; }
   border: 1px solid var(--line);
   white-space: nowrap;
 }
+
+/* Solved reply card: heading, numbered steps, answer box, check line. */
+.steps li { margin: 0.35rem 0; }
+.step-label { display: block; }
+.steps .step-math { display: inline-block; margin-top: 0.15rem; }
+.answer-box {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin: 0.8rem 0 0.6rem;
+  padding: 0.65rem 1rem;
+  border-radius: 10px;
+  background: var(--solved-bg);
+  color: var(--solved-ink);
+  border: 1px solid #b9dcc6;
+}
+.answer-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.answer-value { font-family: var(--mono); font-size: 1.2rem; font-weight: 700; }
+.check { color: var(--muted); font-size: 0.95rem; }
 
 .examples { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .examples-label { color: var(--muted); font-weight: 600; }

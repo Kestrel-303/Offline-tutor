@@ -91,6 +91,37 @@
     return container;
   }
 
+  // --- Reply drawing -------------------------------------------------------
+  // A solved reply is drawn from its structured fields (title, steps, answer,
+  // check), which come from the verified Solution; any other reply, or a
+  // solved one without those fields, is drawn from its text.
+
+  function renderSolved(body, reply) {
+    body.appendChild(el("h3", "md-heading", reply.title));
+    var list = body.appendChild(el("ol", "md-list steps"));
+    reply.steps.forEach(function (step) {
+      var item = list.appendChild(el("li"));
+      item.appendChild(el("span", "step-label", step.label));
+      if (step.math) { item.appendChild(el("code", "step-math", step.math)); }
+    });
+    var box = body.appendChild(el("div", "answer-box"));
+    box.appendChild(el("span", "answer-label", "Answer"));
+    box.appendChild(el("span", "answer-value", reply.answer));
+    var check = body.appendChild(el("p", "check"));
+    check.appendChild(el("span", "tick", "\u2705")).setAttribute("aria-hidden", "true");
+    check.appendChild(document.createTextNode(" Check: " + reply.check));
+  }
+
+  function renderReply(body, reply) {
+    body.textContent = "";
+    if (reply.kind === "solved" && reply.title && reply.steps && reply.steps.length) {
+      renderSolved(body, reply);
+    } else {
+      renderMarkdown(body, reply.text);
+    }
+    return body;
+  }
+
   // --- Server calls -------------------------------------------------------
 
   function api(method, path, body) {
@@ -291,18 +322,6 @@
     scrollDown();
   }
 
-  // Lines that start with "Answer:" are shown in bold.
-  function fillBody(body, text) {
-    text.split("\n").forEach(function (line, i) {
-      if (i > 0) { body.appendChild(document.createTextNode("\n")); }
-      if (line.indexOf("Answer:") === 0) {
-        body.appendChild(el("span", "answer", line));
-      } else {
-        body.appendChild(document.createTextNode(line));
-      }
-    });
-  }
-
   function addTutorMessage(reply, text, extraClass) {
     var item = el("li", "msg msg-tutor" + (extraClass ? " " + extraClass : ""));
     var who = el("div", "msg-who", "Tutor");
@@ -310,8 +329,8 @@
       who.appendChild(el("span", "badge badge-" + reply.kind, reply.badge));
     }
     item.appendChild(who);
-    var body = el("div", "msg-body");
-    fillBody(body, reply ? reply.text : text);
+    var body = el("div", "msg-body rich");
+    renderReply(body, reply || { kind: "note", text: text });
     item.appendChild(body);
     $("messages").appendChild(item);
     scrollDown();
@@ -422,7 +441,7 @@
   // Under node (tests only) hand out the drawing functions instead of
   // starting the screens.
   if (typeof module === "object" && module.exports) {
-    module.exports = { renderMarkdown: renderMarkdown };
+    module.exports = { renderMarkdown: renderMarkdown, renderReply: renderReply };
     return;
   }
 

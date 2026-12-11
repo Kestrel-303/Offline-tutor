@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from offline_tutor.app.profile import ProfileStore
-from offline_tutor.app.server import BADGES, HOST, AppServer
+from offline_tutor.app.server import BADGES, HOST, AppServer, reply_fields
 from offline_tutor.router import REFUSAL_MESSAGE, Lexicon
 from offline_tutor.tutor import TutorReply, answer
 
@@ -160,9 +160,82 @@ def test_ask_returns_reply_fields(app: Running, seen: list[str], mode: str) -> N
         "text": "Made up steps.",
         "route_reason": "made_up_reason",
         "interpreted": "1x = 1",
+        "title": "Solving: 1x = 1",
+        "steps": [
+            {
+                "label": "The equation already has x alone on the left side.",
+                "math": None,
+            }
+        ],
+        "answer": "x = 1",
+        "check": "put x = 1 into 1x = 1. Left side: 1. Right side: 1. "
+        "Both sides are equal.",
         "mode": mode,
     }
     assert seen == ["1x = 1"]
+
+
+def _solved_by_tutor(question: str) -> dict[str, Any]:
+    def ask(q: str) -> TutorReply:
+        return answer(q, EMPTY_LEXICON, Path("unused.db"))
+
+    reply = ask(question)
+    assert reply.kind == "solved"
+    return reply_fields(reply, question)
+
+
+def test_solved_reply_has_numbered_steps_answer_and_check() -> None:
+    fields = _solved_by_tutor("4x + 2 = 18")
+    assert fields["title"] == "Solving: 4x + 2 = 18"
+    assert fields["steps"] == [
+        {
+            "label": "Subtract 2 from both sides to move the constants to the right",
+            "math": "4x = 16",
+        },
+        {"label": "Divide both sides by 4", "math": "x = 4"},
+    ]
+    assert fields["answer"] == "x = 4"
+    assert fields["check"].startswith("put x = 4 into 4x + 2 = 18.")
+    assert "Left side: 18. Right side: 18." in fields["check"]
+    # The plain text field stays, so older screens keep working.
+    assert "Answer: x = 4." in fields["text"]
+
+
+def test_solved_fields_come_from_the_solution_not_the_text() -> None:
+    reply = TutorReply("solved", "made up text with no steps", "made_up", "4x + 2 = 18")
+    fields = reply_fields(reply, "4x + 2 = 18")
+    assert fields["answer"] == "x = 4"
+    assert fields["text"] == "made up text with no steps"
+
+
+@pytest.mark.parametrize(
+    ("question", "answer_text"),
+    [
+        ("3x + 1 = 3x + 2", "No solution"),
+        ("2x + 2 = 2(x + 1)", "Every number is a solution"),
+        ("7 = 2t", "t = 7/2, which is 3.5 as a decimal"),
+    ],
+)
+def test_solved_outcomes(question: str, answer_text: str) -> None:
+    fields = _solved_by_tutor(question)
+    assert fields["answer"] == answer_text
+    assert fields["check"]
+    labels = [s["label"] for s in fields["steps"]]
+    assert all(not label.startswith(("Answer", "Check")) for label in labels)
+
+
+def test_solved_card_is_empty_if_the_engine_disagrees() -> None:
+    # An interpretation that does not match keeps the plain text only.
+    reply = TutorReply("solved", "made up steps", "made_up", "9z = 9")
+    fields = reply_fields(reply, "4x + 2 = 18")
+    assert (fields["title"], fields["steps"]) == (None, [])
+    assert (fields["answer"], fields["check"]) == (None, None)
+
+
+def test_other_replies_have_an_empty_card() -> None:
+    fields = reply_fields(TutorReply("refusal", REFUSAL_MESSAGE, "made_up", None))
+    assert (fields["title"], fields["steps"]) == (None, [])
+    assert (fields["answer"], fields["check"]) == (None, None)
 
 
 def test_ask_mode_defaults_to_auto(app: Running) -> None:

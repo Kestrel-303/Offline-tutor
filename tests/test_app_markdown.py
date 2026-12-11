@@ -169,6 +169,81 @@ def test_redraw_replaces_old_content() -> None:
     assert md("only once", redraw=True) == [["p", "", {}, ["only once"]]]
 
 
+SOLVED = {
+    "kind": "solved",
+    "text": "made up plain text",
+    "title": "Solving: 2y + 1 = 5",
+    "steps": [
+        {"label": "Made up first step", "math": "2y = 4"},
+        {"label": "Made up step without math", "math": None},
+    ],
+    "answer": "y = 2",
+    "check": "made up check line",
+}
+
+
+def test_solved_card_is_drawn_from_the_fields() -> None:
+    (result,) = run_cases([{"fn": "renderReply", "args": [SOLVED]}])
+    assert result["tree"] == [
+        ["h3", "md-heading", {}, ["Solving: 2y + 1 = 5"]],
+        [
+            "ol",
+            "md-list steps",
+            {},
+            [
+                [
+                    "li",
+                    "",
+                    {},
+                    [
+                        ["span", "step-label", {}, ["Made up first step"]],
+                        ["code", "step-math", {}, ["2y = 4"]],
+                    ],
+                ],
+                [
+                    "li",
+                    "",
+                    {},
+                    [["span", "step-label", {}, ["Made up step without math"]]],
+                ],
+            ],
+        ],
+        [
+            "div",
+            "answer-box",
+            {},
+            [
+                ["span", "answer-label", {}, ["Answer"]],
+                ["span", "answer-value", {}, ["y = 2"]],
+            ],
+        ],
+        [
+            "p",
+            "check",
+            {},
+            [
+                ["span", "tick", {"aria-hidden": "true"}, ["\u2705"]],
+                " Check: made up check line",
+            ],
+        ],
+    ]
+
+
+def test_solved_without_fields_and_other_kinds_draw_the_text() -> None:
+    bare = {**SOLVED, "title": None, "steps": []}
+    other = {"kind": "refusal", "text": "made up **refusal**"}
+    results = run_cases(
+        [
+            {"fn": "renderReply", "args": [bare]},
+            {"fn": "renderReply", "args": [other]},
+        ]
+    )
+    assert results[0]["tree"] == [["p", "", {}, ["made up plain text"]]]
+    assert results[1]["tree"] == [
+        ["p", "", {}, ["made up ", ["strong", "", {}, ["refusal"]]]]
+    ]
+
+
 def test_app_js_never_uses_html_parsing() -> None:
     source = APP_JS.read_text(encoding="utf-8")
     for word in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write"):

@@ -17,7 +17,9 @@ API (all JSON):
 
 /api/ask returns one whole reply. Its fields are built by reply_fields(), so
 a later streaming endpoint can send the same fields (text in pieces) and the
-screens keep one way of showing a reply.
+screens keep one way of showing a reply. A solved reply also carries title,
+steps, answer and check, taken from the verified Solution (never from a
+model); every other reply has them empty.
 """
 
 import json
@@ -30,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from offline_tutor.app.profile import Profile, ProfileError, ProfileStore
+from offline_tutor.equations import solve_linear
 from offline_tutor.gui_core import EXAMPLES
 from offline_tutor.router import REFUSAL_MESSAGE
 from offline_tutor.tutor import ReplyKind, TutorReply
@@ -82,14 +85,65 @@ class ApiError(Exception):
         self.message = message
 
 
-def reply_fields(reply: TutorReply) -> dict[str, Any]:
-    """The TutorReply parts as separate JSON fields, plus the badge."""
+def _no_card() -> dict[str, Any]:
+    return {"title": None, "steps": [], "answer": None, "check": None}
+
+
+def _step_fields(step: str) -> dict[str, str | None]:
+    """A step as its plain-language label and the equation it leads to."""
+    label, sep, math = step.partition(": ")
+    if not sep:
+        return {"label": step, "math": None}
+    return {"label": label, "math": math.removesuffix(".")}
+
+
+def solution_fields(question: str, interpreted: str | None) -> dict[str, Any] | None:
+    """Title, numbered steps, answer and check for a solved reply; None if unusable.
+
+    TutorReply carries only text, so the equation engine is run again on the
+    same question (it is deterministic) and its verified steps are used as
+    they are. The check line is the engine's own substitution check. Returns
+    None if the result does not match the reply that was shown.
+    """
+    try:
+        solution = solve_linear(question)
+    except Exception:
+        return None
+    if solution.interpreted != interpreted:
+        return None
+    answers = [s for s in solution.steps if s.startswith("Answer: ")]
+    checks = [s for s in solution.steps if s.startswith("Check: ")]
+    if len(checks) != 1:
+        return None
+    if solution.outcome == "unique":
+        if len(answers) != 1:
+            return None
+        answer = answers[0].removeprefix("Answer: ").removesuffix(".")
+    elif solution.outcome == "no_solution":
+        answer = "No solution"
+    else:
+        answer = "Every number is a solution"
+    steps = [s for s in solution.steps if s not in answers and s not in checks]
+    return {
+        "title": f"Solving: {solution.interpreted}",
+        "steps": [_step_fields(s) for s in steps],
+        "answer": answer,
+        "check": checks[0].removeprefix("Check: "),
+    }
+
+
+def reply_fields(reply: TutorReply, question: str = "") -> dict[str, Any]:
+    """The TutorReply parts as separate JSON fields, plus the badge and card."""
+    card = _no_card()
+    if reply.kind == "solved":
+        card = solution_fields(question, reply.interpreted) or card
     return {
         "kind": reply.kind,
         "badge": BADGES[reply.kind],
         "text": reply.text,
         "route_reason": reply.route_reason,
         "interpreted": reply.interpreted,
+        **card,
     }
 
 
@@ -267,10 +321,11 @@ class Handler(BaseHTTPRequestHandler):
                 "text": EMPTY_MESSAGE,
                 "route_reason": "",
                 "interpreted": None,
+                **_no_card(),
                 "mode": mode,
             }
         # Auto and Solve both use the deterministic tutor for now.
-        return {**reply_fields(self.app.ask(question)), "mode": mode}
+        return {**reply_fields(self.app.ask(question), question), "mode": mode}
 
     def _quit(self, _: dict[str, Any]) -> dict[str, Any]:
         self.app.stop_soon()
