@@ -305,6 +305,7 @@ main:focus { outline: none; }
 .badge-soon { background: var(--soon-bg); color: var(--soon-ink); }
 .badge-solved { background: var(--solved-bg); color: var(--solved-ink); }
 .badge-lesson { background: var(--lesson-bg); color: var(--lesson-ink); }
+.badge-hint { background: var(--accent-soft); color: var(--accent-hover); }
 .badge-refusal, .badge-unreadable, .badge-empty, .badge-error {
   background: var(--refusal-bg);
   color: var(--refusal-ink);

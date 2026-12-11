@@ -246,6 +246,34 @@ def test_other_replies_have_an_empty_card() -> None:
     assert (fields["answer"], fields["check"]) == (None, None)
 
 
+@pytest.mark.parametrize(
+    "question",
+    ["made up question about weekend weather", "explain made up words", "solve 2y + 1"],
+)
+def test_solve_without_an_equation_gives_a_hint(
+    app: Running, seen: list[str], question: str
+) -> None:
+    status, body, _ = app.post("/api/ask", {"question": question, "mode": "solve"})
+    assert status == 200
+    assert body["kind"] == "hint"
+    assert body["text"] == "Type an equation, for example 3x - 5 = 10"
+    assert body["mode"] == "solve"
+    assert seen == []
+
+
+def test_auto_without_an_equation_still_asks_the_tutor(
+    app: Running, seen: list[str]
+) -> None:
+    question = "made up question about weekend weather"
+    app.post("/api/ask", {"question": question, "mode": "auto"})
+    assert seen == [question]
+
+
+def test_solve_with_an_equation_asks_the_tutor(app: Running, seen: list[str]) -> None:
+    app.post("/api/ask", {"question": "please solve 1x = 1", "mode": "solve"})
+    assert seen == ["please solve 1x = 1"]
+
+
 def test_ask_mode_defaults_to_auto(app: Running) -> None:
     assert app.post("/api/ask", {"question": "1x = 1"})[1]["mode"] == "auto"
 

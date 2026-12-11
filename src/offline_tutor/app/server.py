@@ -20,7 +20,8 @@ a later streaming endpoint can send the same fields (text in pieces) and the
 screens keep one way of showing a reply. A solved reply also carries title,
 steps, answer and check, taken from the verified Solution (never from a
 model). A lesson reply carries only its section title and a fixed line,
-never lesson text. Other replies have these fields empty.
+never lesson text. Other replies have these fields empty. In Solve mode a
+question with no equation gets a hint (kind "hint") without asking the tutor.
 """
 
 import json
@@ -33,7 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from offline_tutor.app.profile import Profile, ProfileError, ProfileStore
-from offline_tutor.equations import solve_linear
+from offline_tutor.equations import extract_equations, solve_linear
 from offline_tutor.gui_core import EXAMPLES
 from offline_tutor.router import REFUSAL_MESSAGE
 from offline_tutor.tutor import NOT_FOUND_MESSAGE, ReplyKind, TutorReply
@@ -60,6 +61,7 @@ BADGES: dict[ReplyKind, str] = {
     "unreadable": "Could not read",
 }
 EMPTY_MESSAGE = "Please type a question about linear equations, then press Send."
+SOLVE_HINT = "Type an equation, for example 3x - 5 = 10"
 # Shown under the section title until the model explanation is wired.
 LESSON_PENDING_MESSAGE = "A written explanation will appear here soon."
 
@@ -90,6 +92,19 @@ class ApiError(Exception):
 
 def _no_card() -> dict[str, Any]:
     return {"title": None, "steps": [], "answer": None, "check": None}
+
+
+def _notice(kind: str, badge: str, text: str, mode: str) -> dict[str, Any]:
+    """A reply made by the server itself, without asking the tutor."""
+    return {
+        "kind": kind,
+        "badge": badge,
+        "text": text,
+        "route_reason": "",
+        "interpreted": None,
+        **_no_card(),
+        "mode": mode,
+    }
 
 
 def _step_fields(step: str) -> dict[str, str | None]:
@@ -339,16 +354,12 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(HTTPStatus.BAD_REQUEST, "Unknown mode.")
         question = question.strip()
         if not question:
-            return {
-                "kind": "empty",
-                "badge": "Type a question",
-                "text": EMPTY_MESSAGE,
-                "route_reason": "",
-                "interpreted": None,
-                **_no_card(),
-                "mode": mode,
-            }
-        # Auto and Solve both use the deterministic tutor for now.
+            return _notice("empty", "Type a question", EMPTY_MESSAGE, mode)
+        # Solve needs an equation: without one, a hint instead of a lesson or
+        # a refusal, and the tutor is not called. With one, the tutor (and so
+        # the router) still decides, as in Auto.
+        if mode == "solve" and not extract_equations(question):
+            return _notice("hint", "Needs an equation", SOLVE_HINT, mode)
         return {**reply_fields(self.app.ask(question), question), "mode": mode}
 
     def _quit(self, _: dict[str, Any]) -> dict[str, Any]:
