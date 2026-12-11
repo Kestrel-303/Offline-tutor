@@ -8,6 +8,9 @@ ends the program.
 API (all JSON):
   GET  /api/ping      heartbeat
   GET  /api/config    example questions and the live modes
+  GET  /api/profiles  {"profiles": [{"id", "name", "has_pin"}]}
+  POST /api/profiles  {"name", "pin"?} -> the new profile
+  POST /api/signin    {"id", "pin"?} -> the profile, or 401
   POST /api/guest     {"name": "Guest", "guest": true}; nothing is saved
   POST /api/ask       {"question", "mode"} -> the TutorReply fields
   POST /api/quit      stop the server
@@ -26,6 +29,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+from offline_tutor.app.profile import Profile, ProfileError, ProfileStore
 from offline_tutor.gui_core import EXAMPLES
 from offline_tutor.router import REFUSAL_MESSAGE
 from offline_tutor.tutor import ReplyKind, TutorReply
@@ -97,6 +101,7 @@ class AppServer(ThreadingHTTPServer):
         ask: AskFn,
         *,
         static_dir: Path = STATIC_DIR,
+        profiles: ProfileStore | None = None,
         examples: Sequence[str] = EXAMPLES,
         port: int = 0,
         idle_timeout: float = IDLE_TIMEOUT,
@@ -104,6 +109,7 @@ class AppServer(ThreadingHTTPServer):
     ) -> None:
         super().__init__((HOST, port), Handler)
         self.ask = ask
+        self.profiles = profiles
         self.static_dir = static_dir.resolve()
         self.examples = tuple(examples)
         self.idle_timeout = idle_timeout
@@ -179,6 +185,9 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError(HTTPStatus.METHOD_NOT_ALLOWED, "Method not allowed.")
         except ApiError as e:
             self._send_json(e.status, {"error": e.message})
+        except Exception:
+            message = "Something went wrong. Please try again."
+            self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": message})
 
     def _check_host(self) -> None:
         # Refuse requests addressed to any other name (DNS rebinding).
@@ -187,27 +196,61 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(HTTPStatus.FORBIDDEN, "Forbidden.")
 
     def _api(self, method: str, path: str) -> dict[str, Any]:
-        routes: dict[tuple[str, str], Callable[[], dict[str, Any]]] = {
-            ("GET", "/api/ping"): lambda: {"ok": True},
+        routes: dict[tuple[str, str], Callable[[dict[str, Any]], dict[str, Any]]] = {
+            ("GET", "/api/ping"): lambda _: {"ok": True},
             ("GET", "/api/config"): self._config,
-            ("POST", "/api/guest"): lambda: {"name": "Guest", "guest": True},
+            ("GET", "/api/profiles"): self._list_profiles,
+            ("POST", "/api/profiles"): self._create_profile,
+            ("POST", "/api/signin"): self._sign_in,
+            ("POST", "/api/guest"): lambda _: {"name": "Guest", "guest": True},
             ("POST", "/api/ask"): self._ask,
             ("POST", "/api/quit"): self._quit,
         }
         handler = routes.get((method, path))
         if handler is None:
             raise ApiError(HTTPStatus.NOT_FOUND, "Not found.")
-        return handler()
+        # Every POST must be JSON, even one that ignores its body (see _read_json).
+        return handler(self._read_json() if method == "POST" else {})
 
-    def _config(self) -> dict[str, Any]:
+    def _store(self) -> ProfileStore:
+        if self.app.profiles is None:
+            raise ApiError(HTTPStatus.NOT_FOUND, "Profiles are not available.")
+        return self.app.profiles
+
+    @staticmethod
+    def _profile_fields(profile: Profile) -> dict[str, Any]:
+        return {"id": profile.id, "name": profile.name, "has_pin": profile.has_pin}
+
+    def _list_profiles(self, _: dict[str, Any]) -> dict[str, Any]:
+        profiles = self._store().profiles()
+        return {"profiles": [self._profile_fields(p) for p in profiles]}
+
+    def _create_profile(self, body: dict[str, Any]) -> dict[str, Any]:
+        name, pin = body.get("name"), body.get("pin")
+        if not isinstance(name, str) or not isinstance(pin, str | None):
+            raise ApiError(HTTPStatus.BAD_REQUEST, "Name and PIN must be text.")
+        try:
+            return self._profile_fields(self._store().create(name, pin))
+        except ProfileError as e:
+            raise ApiError(HTTPStatus.BAD_REQUEST, str(e)) from None
+
+    def _sign_in(self, body: dict[str, Any]) -> dict[str, Any]:
+        profile_id, pin = body.get("id"), body.get("pin")
+        if not isinstance(profile_id, str) or not isinstance(pin, str | None):
+            raise ApiError(HTTPStatus.BAD_REQUEST, "Profile and PIN must be text.")
+        try:
+            return self._profile_fields(self._store().sign_in(profile_id, pin))
+        except ProfileError as e:
+            raise ApiError(HTTPStatus.UNAUTHORIZED, str(e)) from None
+
+    def _config(self, _: dict[str, Any]) -> dict[str, Any]:
         return {
             "examples": list(self.app.examples),
             "live_modes": list(LIVE_MODES),
             "coming_soon_modes": list(COMING_SOON_MODES),
         }
 
-    def _ask(self) -> dict[str, Any]:
-        body = self._read_json()
+    def _ask(self, body: dict[str, Any]) -> dict[str, Any]:
         question = body.get("question")
         mode = body.get("mode", "auto")
         if not isinstance(question, str) or not isinstance(mode, str):
@@ -229,7 +272,7 @@ class Handler(BaseHTTPRequestHandler):
         # Auto and Solve both use the deterministic tutor for now.
         return {**reply_fields(self.app.ask(question)), "mode": mode}
 
-    def _quit(self) -> dict[str, Any]:
+    def _quit(self, _: dict[str, Any]) -> dict[str, Any]:
         self.app.stop_soon()
         return {"ok": True}
 

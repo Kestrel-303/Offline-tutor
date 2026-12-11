@@ -13,6 +13,7 @@ __pycache__/
 # Large or non-redistributable files (textbooks, models, databases)
 data/*
 !data/.gitkeep
+data/profiles.json
 models/*
 !models/.gitkeep
 *.gguf

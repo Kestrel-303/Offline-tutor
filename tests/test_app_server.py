@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from offline_tutor.app.profile import ProfileStore
 from offline_tutor.app.server import BADGES, HOST, AppServer
 from offline_tutor.router import REFUSAL_MESSAGE, Lexicon
 from offline_tutor.tutor import TutorReply, answer
@@ -281,5 +282,90 @@ def test_pings_keep_the_server_alive(tmp_path: Path) -> None:
         assert running.thread.is_alive()
         running.thread.join(timeout=5)  # pings stop, so the server stops
         assert not running.thread.is_alive()
+    finally:
+        running.stop()
+
+
+@pytest.fixture
+def with_profiles(tmp_path: Path, seen: list[str]) -> Iterator[Running]:
+    store = ProfileStore(tmp_path / "profiles.json", iterations=1_000)
+    running = Running(
+        AppServer(_fake_ask(seen), static_dir=_static(tmp_path), profiles=store)
+    )
+    yield running
+    running.stop()
+
+
+def test_profiles_create_list_and_sign_in(with_profiles: Running) -> None:
+    app = with_profiles
+    assert app.get("/api/profiles")[:2] == (200, {"profiles": []})
+    status, plain, _ = app.post("/api/profiles", {"name": "Made Up Plain"})
+    assert status == 200
+    assert plain["name"] == "Made Up Plain"
+    assert plain["has_pin"] is False
+    _, locked, _ = app.post("/api/profiles", {"name": "Made Up Lock", "pin": "2468"})
+    assert locked["has_pin"] is True
+    assert app.get("/api/profiles")[1] == {"profiles": [plain, locked]}
+    assert app.post("/api/signin", {"id": plain["id"]})[:2] == (200, plain)
+    assert app.post("/api/signin", {"id": locked["id"], "pin": "2468"})[:2] == (
+        200,
+        locked,
+    )
+
+
+def test_sign_in_with_wrong_pin_is_refused(with_profiles: Running) -> None:
+    app = with_profiles
+    _, locked, _ = app.post("/api/profiles", {"name": "Made Up Lock", "pin": "2468"})
+    status, body, _ = app.post("/api/signin", {"id": locked["id"], "pin": "8642"})
+    assert status == 401
+    assert "error" in body
+    assert app.post("/api/signin", {"id": locked["id"]})[0] == 401
+    assert app.post("/api/signin", {"id": "made-up-id"})[0] == 401
+
+
+@pytest.mark.parametrize(
+    "body", [{"name": ""}, {"name": "Made Up", "pin": "12"}, {"name": 3}]
+)
+def test_bad_new_profile_is_refused(
+    with_profiles: Running, body: dict[str, object]
+) -> None:
+    status, reply, _ = with_profiles.post("/api/profiles", body)
+    assert status == 400
+    assert "error" in reply
+
+
+def test_profiles_off_without_a_store(app: Running) -> None:
+    assert app.get("/api/profiles")[0] == 404
+
+
+def test_profile_file_holds_no_questions_or_replies(
+    tmp_path: Path, with_profiles: Running
+) -> None:
+    app = with_profiles
+    app.post("/api/profiles", {"name": "Made Up Asker", "pin": "1357"})
+    _, reply, _ = app.post("/api/ask", {"question": "made up question 77"})
+    raw = (tmp_path / "profiles.json").read_text(encoding="utf-8")
+    assert reply["text"] == "Made up steps."
+    assert "Made up steps." not in raw
+    assert "made up question 77" not in raw
+    assert "1357" not in raw
+
+
+def test_every_post_must_be_json(app: Running) -> None:
+    # Even routes that ignore the body, so another web page cannot call them.
+    assert app.post("/api/quit", content_type="text/plain")[0] == 415
+    assert app.post("/api/guest", content_type="text/plain")[0] == 415
+    assert app.thread.is_alive()
+
+
+def test_tutor_error_becomes_a_json_error(tmp_path: Path) -> None:
+    def broken(question: str) -> TutorReply:
+        raise RuntimeError("made up failure")
+
+    running = Running(AppServer(broken, static_dir=_static(tmp_path)))
+    try:
+        status, body, _ = running.post("/api/ask", {"question": "1x = 1"})
+        assert status == 500
+        assert "made up failure" not in body["error"]
     finally:
         running.stop()
