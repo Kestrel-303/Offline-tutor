@@ -19,7 +19,8 @@ API (all JSON):
 a later streaming endpoint can send the same fields (text in pieces) and the
 screens keep one way of showing a reply. A solved reply also carries title,
 steps, answer and check, taken from the verified Solution (never from a
-model); every other reply has them empty.
+model). A lesson reply carries only its section title and a fixed line,
+never lesson text. Other replies have these fields empty.
 """
 
 import json
@@ -35,7 +36,7 @@ from offline_tutor.app.profile import Profile, ProfileError, ProfileStore
 from offline_tutor.equations import solve_linear
 from offline_tutor.gui_core import EXAMPLES
 from offline_tutor.router import REFUSAL_MESSAGE
-from offline_tutor.tutor import ReplyKind, TutorReply
+from offline_tutor.tutor import NOT_FOUND_MESSAGE, ReplyKind, TutorReply
 
 HOST = "127.0.0.1"
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -59,6 +60,8 @@ BADGES: dict[ReplyKind, str] = {
     "unreadable": "Could not read",
 }
 EMPTY_MESSAGE = "Please type a question about linear equations, then press Send."
+# Shown under the section title until the model explanation is wired.
+LESSON_PENDING_MESSAGE = "A written explanation will appear here soon."
 
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -132,15 +135,36 @@ def solution_fields(question: str, interpreted: str | None) -> dict[str, Any] | 
     }
 
 
+def lesson_title(reply: TutorReply) -> str | None:
+    """The heading of the top lesson chunk, or None if nothing was found.
+
+    The tutor writes each chunk as its heading line, then its body, so the
+    first line of the reply is the heading. Nothing after it is used.
+    """
+    if reply.text == NOT_FOUND_MESSAGE:
+        return None
+    return reply.text.split("\n", 1)[0].strip() or None
+
+
 def reply_fields(reply: TutorReply, question: str = "") -> dict[str, Any]:
-    """The TutorReply parts as separate JSON fields, plus the badge and card."""
+    """The TutorReply parts as separate JSON fields, plus the badge and card.
+
+    A lesson reply never carries lesson text to the browser: only the
+    section heading and a fixed line (textbook licensing is unresolved).
+    """
     card = _no_card()
+    text = reply.text
     if reply.kind == "solved":
         card = solution_fields(question, reply.interpreted) or card
+    elif reply.kind == "lesson":
+        card["title"] = lesson_title(reply)
+        text = NOT_FOUND_MESSAGE
+        if card["title"] is not None:
+            text = f"{card['title']}\n{LESSON_PENDING_MESSAGE}"
     return {
         "kind": reply.kind,
         "badge": BADGES[reply.kind],
-        "text": reply.text,
+        "text": text,
         "route_reason": reply.route_reason,
         "interpreted": reply.interpreted,
         **card,

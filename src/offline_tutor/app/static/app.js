@@ -112,10 +112,20 @@
     check.appendChild(document.createTextNode(" Check: " + reply.check));
   }
 
+  // A lesson reply has only its section title and one fixed line; the
+  // server never sends lesson text.
+  function renderLesson(body, reply) {
+    body.appendChild(el("h3", "md-heading", reply.title));
+    var lines = String(reply.text || "").split("\n");
+    body.appendChild(el("p", "lesson-note", lines.slice(1).join(" ")));
+  }
+
   function renderReply(body, reply) {
     body.textContent = "";
     if (reply.kind === "solved" && reply.title && reply.steps && reply.steps.length) {
       renderSolved(body, reply);
+    } else if (reply.kind === "lesson" && reply.title) {
+      renderLesson(body, reply);
     } else {
       renderMarkdown(body, reply.text);
     }

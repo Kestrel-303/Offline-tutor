@@ -244,6 +244,19 @@ def test_solved_without_fields_and_other_kinds_draw_the_text() -> None:
     ]
 
 
+def test_lesson_card_shows_title_and_one_line() -> None:
+    lesson = {
+        "kind": "lesson",
+        "title": "9.9 Made up section",
+        "text": "9.9 Made up section\nA written explanation will appear here soon.",
+    }
+    (result,) = run_cases([{"fn": "renderReply", "args": [lesson]}])
+    assert result["tree"] == [
+        ["h3", "md-heading", {}, ["9.9 Made up section"]],
+        ["p", "lesson-note", {}, ["A written explanation will appear here soon."]],
+    ]
+
+
 def test_app_js_never_uses_html_parsing() -> None:
     source = APP_JS.read_text(encoding="utf-8")
     for word in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write"):

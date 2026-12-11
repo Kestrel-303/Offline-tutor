@@ -16,9 +16,17 @@ from typing import Any
 import pytest
 
 from offline_tutor.app.profile import ProfileStore
-from offline_tutor.app.server import BADGES, HOST, AppServer, reply_fields
-from offline_tutor.router import REFUSAL_MESSAGE, Lexicon
-from offline_tutor.tutor import TutorReply, answer
+from offline_tutor.app.server import (
+    BADGES,
+    HOST,
+    LESSON_PENDING_MESSAGE,
+    AppServer,
+    reply_fields,
+)
+from offline_tutor.chunk import Chunk
+from offline_tutor.lesson_db import create_db, insert_chunks
+from offline_tutor.router import REFUSAL_MESSAGE, Lexicon, build_lexicon
+from offline_tutor.tutor import NOT_FOUND_MESSAGE, TutorReply, answer
 
 # No proxy, even if the machine has one configured.
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -319,6 +327,84 @@ def test_ask_through_the_real_tutor(tmp_path: Path) -> None:
         assert refused["text"] == REFUSAL_MESSAGE
     finally:
         running.stop()
+
+
+# Made-up lesson chunks: the bodies must never reach the browser.
+LESSON_BODIES = (
+    "Made up body one: keep both sides of a linear equation balanced.",
+    "Made up body two: do the same thing to both sides of a linear equation.",
+)
+LESSON_CHUNKS = [
+    Chunk(
+        "9.1",
+        "Made up linear equations",
+        "9.1.1 Made up linear equations",
+        "explanation",
+        1,
+        1,
+        "9.1.1 Made up linear equations\n" + LESSON_BODIES[0],
+    ),
+    Chunk(
+        "9.1",
+        "Made up linear equations",
+        "9.1.2 Made up balancing",
+        "explanation",
+        2,
+        2,
+        "9.1.2 Made up balancing\n" + LESSON_BODIES[1],
+    ),
+]
+
+
+def test_lesson_reply_never_sends_lesson_text(tmp_path: Path) -> None:
+    db_path = tmp_path / "lessons.db"
+    conn = create_db(db_path)
+    insert_chunks(conn, LESSON_CHUNKS)
+    conn.close()
+    lexicon = build_lexicon(db_path)
+
+    def ask(question: str) -> TutorReply:
+        return answer(question, lexicon, db_path)
+
+    question = "explain linear equations"
+    # The tutor itself returns the chunk bodies; the server must drop them.
+    assert all(body in ask(question).text for body in LESSON_BODIES)
+    running = Running(AppServer(ask, static_dir=_static(tmp_path)))
+    try:
+        for mode in ("auto", "solve"):
+            status, reply, _ = running.post(
+                "/api/ask", {"question": question, "mode": mode}
+            )
+            assert status == 200
+            raw = json.dumps(reply)
+            for body in (*LESSON_BODIES, "balanced", "same thing"):
+                assert body not in raw
+            if mode == "auto":
+                assert reply["kind"] == "lesson"
+                assert reply["badge"] == "Lesson"
+                assert reply["title"] == "9.1.1 Made up linear equations"
+                assert reply["text"] == (
+                    f"9.1.1 Made up linear equations\n{LESSON_PENDING_MESSAGE}"
+                )
+    finally:
+        running.stop()
+
+
+def test_lesson_fields_keep_only_the_heading() -> None:
+    reply = TutorReply(
+        "lesson", "9.9 Made up heading\nmade up body\n\n9.9.1 Next\nmore", "x", None
+    )
+    fields = reply_fields(reply)
+    assert fields["title"] == "9.9 Made up heading"
+    assert fields["text"] == f"9.9 Made up heading\n{LESSON_PENDING_MESSAGE}"
+    assert "body" not in json.dumps(fields)
+    assert (fields["steps"], fields["answer"], fields["check"]) == ([], None, None)
+
+
+def test_lesson_with_nothing_found() -> None:
+    fields = reply_fields(TutorReply("lesson", NOT_FOUND_MESSAGE, "x", None))
+    assert fields["title"] is None
+    assert fields["text"] == NOT_FOUND_MESSAGE
 
 
 def test_quit_stops_the_server(app: Running) -> None:
