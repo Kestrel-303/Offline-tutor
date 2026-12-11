@@ -399,3 +399,26 @@ Tags as in section 14 (Rule 10).
 - Eval sets: the 50-question set (eval/eval_50_questions.json) has 32 in_scope and 18 refuse, against a planned 30/20; the fresh set (eval/eval_fresh_25.json) has 16 in_scope and 9 refuse (REPORTED by Ezana). Labels were not edited (Rule 7).
 - Review basis: the five Ezana merge commit subjects (7b28c7a, d3c8cb2, a131097, 1c315ee, 2af768e) read "(reviewed by Tomas)". Tomas's yes was typed in the hub on 2026-12-09 at 14:33 and 14:42, based on Claude Code review reports (REPORTED). History is not rewritten; the contributions-log rows carry the accurate wording.
 - docs/model_benchmark.md: Ezana has not yet read it; no number from it goes into the write-up until he has.
+
+Ezana's decisions for progress.py, the quiz and the benchmark doc (reconstructed from hub review notes, confirmed by Ezana 2026-12-10 (REPORTED)):
+
+progress.py (157a2d6):
+- SkillProgress is a frozen dataclass: skill, attempts, correct, accuracy. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
+- Public functions: record_attempt(db_path, skill, correct), get_progress(db_path, skills=()), weak_topic(db_path, min_attempts=3), reset_progress(db_path). Tomas's yes to 157a2d6 was typed in the hub 2026-12-09 at 14:42, based on the Claude Code report (REPORTED). The 157a2d6 commit message says 'agreed with Tomas on 2026-12-07'; the hub's records do not confirm that date. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
+- Storage is one sqlite3 table skill_progress: skill as primary key, attempts, correct, with CHECK attempts >= 0 and 0 <= correct <= attempts. Counters only, no question or answer text. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
+- record_attempt is an upsert. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
+- record_attempt raises TypeError if correct is not a bool, and ValueError for an empty skill. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
+- get_progress returns skills in the caller's order with repeats dropped; with no skills given, it uses plain string sort order. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
+- weak_topic compares exact fractions, not floats. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
+- reset_progress empties the table and keeps it. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
+- The parent folder of db_path is not created; the caller must make sure data/ exists. Documented in the docstring; no test covers it. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
+- Every call creates the table if it is missing, so a read at a wrong path creates an empty database there. Documented in the docstring; no test covers it. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
+- skill is a plain str; progress.py does not import from quiz.py, and the app must use the quiz skill names. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
+- Eleventh decision (a process rule; there is no code to check it against): ruff format on a branch's own new files is allowed, followed by a full gate re-run and a mention in the walkthrough. Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
+
+quiz.py (08f30f6):
+- The error class is QuizVerificationError, renamed from VerificationError to avoid a clash with equations.VerificationError. Tomas accepted the name (REPORTED, hub). The quiz skill names are "3.1.one_side" and "3.1.both_sides". Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
+
+benchmark doc (6031821):
+- Memory in the 2026-12-09 results is reported in MiB (bytes / 1024^2), per docs/model_benchmark.md line 87 and the two results tables. The blank template table (line 68) and the script's printed header (scripts/bench_explain.py line 466) still say 'peak MB' although the script divides by 2**20. OPEN ITEM: relabel them. The two peak-memory lines in decisions.md section 15 that said MB were corrected to MiB in 2cd05b9 (CONFIRMED). Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
+- Derived prompt-speed figures are labelled ESTIMATE; the doc states what was not measured (explanation quality was not measured). Decided under Ezana's standing delegation of 2026-12-07 (made with Claude Code); Ezana may overrule.
