@@ -1,0 +1,278 @@
+"""Local app server: static screens plus a small JSON API. Standard library only.
+
+Binds to 127.0.0.1 only and makes no network calls. The screens ping
+/api/ping every few seconds; when no request arrives for idle_timeout
+seconds (or /api/quit is called) the server stops, so closing the window
+ends the program.
+
+API (all JSON):
+  GET  /api/ping      heartbeat
+  GET  /api/config    example questions and the live modes
+  POST /api/guest     {"name": "Guest", "guest": true}; nothing is saved
+  POST /api/ask       {"question", "mode"} -> the TutorReply fields
+  POST /api/quit      stop the server
+
+/api/ask returns one whole reply. Its fields are built by reply_fields(), so
+a later streaming endpoint can send the same fields (text in pieces) and the
+screens keep one way of showing a reply.
+"""
+
+import json
+import threading
+import time
+from collections.abc import Callable, Sequence
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+from offline_tutor.gui_core import EXAMPLES
+from offline_tutor.router import REFUSAL_MESSAGE
+from offline_tutor.tutor import ReplyKind, TutorReply
+
+HOST = "127.0.0.1"
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+IDLE_TIMEOUT = 20.0
+# The window may take a while to open on a slow laptop, so the first ping
+# gets longer than idle_timeout.
+STARTUP_GRACE = 60.0
+MAX_BODY_BYTES = 64 * 1024
+
+AskFn = Callable[[str], TutorReply]
+
+LIVE_MODES = ("auto", "solve")
+COMING_SOON_MODES = ("study_plan", "explain")
+
+# The small badge the chat shows for each reply kind. A refusal shows the
+# tutor's own refusal wording.
+BADGES: dict[ReplyKind, str] = {
+    "solved": "Solved",
+    "lesson": "Lesson",
+    "refusal": REFUSAL_MESSAGE,
+    "unreadable": "Could not read",
+}
+EMPTY_MESSAGE = "Please type a question about linear equations, then press Send."
+
+CONTENT_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+}
+# Only this computer's own pages may load: no outside scripts, styles,
+# fonts, images or connections.
+SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; connect-src 'self'; img-src 'self'; "
+        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+}
+
+
+class ApiError(Exception):
+    def __init__(self, status: HTTPStatus, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def reply_fields(reply: TutorReply) -> dict[str, Any]:
+    """The TutorReply parts as separate JSON fields, plus the badge."""
+    return {
+        "kind": reply.kind,
+        "badge": BADGES[reply.kind],
+        "text": reply.text,
+        "route_reason": reply.route_reason,
+        "interpreted": reply.interpreted,
+    }
+
+
+class AppServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(
+        self,
+        ask: AskFn,
+        *,
+        static_dir: Path = STATIC_DIR,
+        examples: Sequence[str] = EXAMPLES,
+        port: int = 0,
+        idle_timeout: float = IDLE_TIMEOUT,
+        startup_grace: float = STARTUP_GRACE,
+    ) -> None:
+        super().__init__((HOST, port), Handler)
+        self.ask = ask
+        self.static_dir = static_dir.resolve()
+        self.examples = tuple(examples)
+        self.idle_timeout = idle_timeout
+        self._deadline = time.monotonic() + max(idle_timeout, startup_grace)
+        self._lock = threading.Lock()
+        self._stopping = threading.Event()
+
+    @property
+    def port(self) -> int:
+        return self.server_address[1]
+
+    @property
+    def url(self) -> str:
+        return f"http://{HOST}:{self.port}/"
+
+    def touch(self) -> None:
+        """Any request counts as a sign the window is still open."""
+        with self._lock:
+            self._deadline = time.monotonic() + self.idle_timeout
+
+    def stop_soon(self) -> None:
+        """Stop from any thread, including a request handler."""
+        if not self._stopping.is_set():
+            self._stopping.set()
+            threading.Thread(target=self.shutdown, daemon=True).start()
+
+    def _watch(self) -> None:
+        step = min(1.0, self.idle_timeout / 4)
+        while not self._stopping.wait(step):
+            with self._lock:
+                expired = time.monotonic() > self._deadline
+            if expired:
+                self.stop_soon()
+
+    def run(self) -> None:
+        """Serve until the window closes (no pings) or /api/quit."""
+        threading.Thread(target=self._watch, daemon=True).start()
+        try:
+            self.serve_forever(poll_interval=0.2)
+        finally:
+            self._stopping.set()
+            self.server_close()
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "OfflineTutor"
+    sys_version = ""
+
+    @property
+    def app(self) -> AppServer:
+        assert isinstance(self.server, AppServer)
+        return self.server
+
+    def log_message(self, format: str, *args: Any) -> None:
+        pass  # keep the terminal quiet; questions are never logged
+
+    def do_GET(self) -> None:
+        self._handle("GET")
+
+    def do_POST(self) -> None:
+        self._handle("POST")
+
+    def _handle(self, method: str) -> None:
+        try:
+            self._check_host()
+            self.app.touch()
+            path = self.path.split("?", 1)[0]
+            if path.startswith("/api/"):
+                self._send_json(HTTPStatus.OK, self._api(method, path))
+            elif method == "GET":
+                self._send_static(path)
+            else:
+                raise ApiError(HTTPStatus.METHOD_NOT_ALLOWED, "Method not allowed.")
+        except ApiError as e:
+            self._send_json(e.status, {"error": e.message})
+
+    def _check_host(self) -> None:
+        # Refuse requests addressed to any other name (DNS rebinding).
+        allowed = {f"{HOST}:{self.app.port}", f"localhost:{self.app.port}"}
+        if self.headers.get("Host") not in allowed:
+            raise ApiError(HTTPStatus.FORBIDDEN, "Forbidden.")
+
+    def _api(self, method: str, path: str) -> dict[str, Any]:
+        routes: dict[tuple[str, str], Callable[[], dict[str, Any]]] = {
+            ("GET", "/api/ping"): lambda: {"ok": True},
+            ("GET", "/api/config"): self._config,
+            ("POST", "/api/guest"): lambda: {"name": "Guest", "guest": True},
+            ("POST", "/api/ask"): self._ask,
+            ("POST", "/api/quit"): self._quit,
+        }
+        handler = routes.get((method, path))
+        if handler is None:
+            raise ApiError(HTTPStatus.NOT_FOUND, "Not found.")
+        return handler()
+
+    def _config(self) -> dict[str, Any]:
+        return {
+            "examples": list(self.app.examples),
+            "live_modes": list(LIVE_MODES),
+            "coming_soon_modes": list(COMING_SOON_MODES),
+        }
+
+    def _ask(self) -> dict[str, Any]:
+        body = self._read_json()
+        question = body.get("question")
+        mode = body.get("mode", "auto")
+        if not isinstance(question, str) or not isinstance(mode, str):
+            raise ApiError(HTTPStatus.BAD_REQUEST, "Question and mode must be text.")
+        if mode in COMING_SOON_MODES:
+            raise ApiError(HTTPStatus.BAD_REQUEST, "This mode is coming soon.")
+        if mode not in LIVE_MODES:
+            raise ApiError(HTTPStatus.BAD_REQUEST, "Unknown mode.")
+        question = question.strip()
+        if not question:
+            return {
+                "kind": "empty",
+                "badge": "Type a question",
+                "text": EMPTY_MESSAGE,
+                "route_reason": "",
+                "interpreted": None,
+                "mode": mode,
+            }
+        # Auto and Solve both use the deterministic tutor for now.
+        return {**reply_fields(self.app.ask(question)), "mode": mode}
+
+    def _quit(self) -> dict[str, Any]:
+        self.app.stop_soon()
+        return {"ok": True}
+
+    def _read_json(self) -> dict[str, Any]:
+        # Requiring a JSON content type means another web page cannot post
+        # here without a CORS preflight, which this server never answers.
+        content_type = self.headers.get("Content-Type", "")
+        if content_type.split(";", 1)[0].strip().lower() != "application/json":
+            raise ApiError(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "Send JSON.")
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            raise ApiError(HTTPStatus.BAD_REQUEST, "Bad length.") from None
+        if length < 0 or length > MAX_BODY_BYTES:
+            raise ApiError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "Too large.")
+        try:
+            body = json.loads(self.rfile.read(length) or b"{}")
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            raise ApiError(HTTPStatus.BAD_REQUEST, "Bad JSON.") from None
+        if not isinstance(body, dict):
+            raise ApiError(HTTPStatus.BAD_REQUEST, "Bad JSON.")
+        return body
+
+    def _send_static(self, path: str) -> None:
+        name = "index.html" if path == "/" else path.lstrip("/")
+        target = (self.app.static_dir / name).resolve()
+        if (
+            target.parent != self.app.static_dir
+            or target.suffix not in CONTENT_TYPES
+            or not target.is_file()
+        ):
+            raise ApiError(HTTPStatus.NOT_FOUND, "Not found.")
+        self._send(HTTPStatus.OK, target.read_bytes(), CONTENT_TYPES[target.suffix])
+
+    def _send_json(self, status: HTTPStatus, payload: dict[str, Any]) -> None:
+        data = json.dumps(payload).encode("utf-8")
+        self._send(status, data, "application/json; charset=utf-8")
+
+    def _send(self, status: HTTPStatus, data: bytes, content_type: str) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        for key, value in SECURITY_HEADERS.items():
+            self.send_header(key, value)
+        self.end_headers()
+        self.wfile.write(data)
