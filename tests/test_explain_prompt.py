@@ -202,6 +202,14 @@ def test_lesson_system_message_contains_every_rule_constant() -> None:
         assert rule in system
 
 
+def test_lesson_rule_constants_keep_their_meaning() -> None:
+    no_numeric = explain_prompt.LESSON_NO_NUMERIC_ANSWER.lower()
+    assert "never state a numeric answer" in no_numeric
+    assert "solver" in no_numeric
+    assert "no verified solution" in explain_prompt.LESSON_TEXT_ONLY.lower()
+    assert "checked" in explain_prompt.LESSON_NO_CHECK_CLAIM.lower()
+
+
 def test_lesson_prompt_has_no_verified_answer_marker_or_solution_text() -> None:
     solution = _solution()
     explain_user = _user(build_explain_prompt(LESSON_QUESTION, solution, []))
